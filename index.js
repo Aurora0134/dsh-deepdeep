@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { createAssistant, initialState } from './host/assistant.js'
 
 export const name = 'dsh-deepdeep'
@@ -18,35 +18,38 @@ function runtime(specifier) {
 
 function tool(app, id, worker) {
   const { defineTool } = runtime('@deepseek-ai/dsh-tools')
-  const actions = worker ? ['deliver', 'question'] : ['list', 'profile', 'space', 'dispatch', 'remember', 'forget',
-    'schedule', 'startPlan', 'stopPlan', 'deletePlan', 'verify', 'accept', 'continue', 'pause', 'cancel', 'retry']
+  const actions = worker ? ['deliver', 'question', 'progress'] : ['list', 'profile', 'space', 'dispatch', 'remember', 'forget',
+    'suggest', 'revise', 'schedule', 'editPlan', 'startPlan', 'stopPlan', 'deletePlan', 'verify', 'accept', 'continue', 'pause', 'cancel', 'retry']
   const field = description => ({ type: 'string', description })
   return defineTool({
     name: 'deepdeep', host: 'independent',
-    description: worker ? 'Report a file path (deliver) or a blocking user question (question). Put it in text.' :
-      'Manage the personal assistant. list shows workspaces, spaces, memory, tasks and schedules. Use space to create or update a project brief. dispatch starts an independent session. verify starts an independent check. accept only verified results. Never infer permission for new work or schedules.',
+    description: worker ? 'Report a final path (deliver), milestone (progress) or a blocking user question (question). Put it in text.' :
+      'Manage the personal assistant. list shows workspaces, spaces, memory, tasks and schedules. Use space to create or update a project brief. dispatch starts an independent session. continue redirects a running task or resumes an idle task. revise reopens an accepted task by explicit request. verify starts an independent check. accept only verified results. Never infer permission for new work or schedules.',
     parameters: {
       action: { type: 'string', required: true, enum: actions },
       text: field('Instruction for dispatch/continue/schedule, memory text, acceptance evidence, path or question.'),
       ...worker ? {} : {
         id: field('Existing task, space, memory or schedule id for actions on one item. Omit to create.'),
-        space: field('Space id for dispatch, schedule or project memory. Omit for global memory.'),
+        space: field('Use a known space id, or omit for automatic dispatch/schedule grouping or global memory.'),
+        matter: field('Existing or new matter name when space is omitted.'),
         title: field('Short title for space, dispatch or schedule.'),
         workspace: field('DSH workspace id from list when linking a space.'),
         goal: field('Objective of a space.'), brief: field('Current decisions, progress and next step for a space.'),
         name: field('Assistant name for profile.'), style: field('Collaboration preferences for profile.'),
-        timing: { type: 'json', description: 'DSH timing, e.g. {"kind":"after","after_seconds":600} or {"kind":"daily","daily":{"time":"09:00","time_zone":"Asia/Shanghai"}}.' }
+        timing: { type: 'json', description: 'DSH timing, e.g. {"kind":"after","after_seconds":600} or {"kind":"daily","daily":{"time":"09:00:00","time_zone":"Asia/Shanghai"}}.' }
       }
     },
     output: { schema: { type: 'json' }, render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }] },
     async execute(args, exec) {
       if (exec.agent?.session.id !== id || !actions.includes(args.action)) throw new Error('Invalid caller')
-      const value = await app.run(args, id)
+      const cwd = exec.agent.session.header.cwd
+      const input = args.action === 'deliver' && cwd && args.text?.trim() ? {...args,text:resolve(cwd,args.text.trim())} : args
+      const value = await app.run(input, id)
       if (args.action !== 'list') return value
       const { tasks, spaces, memories, ...rest } = value
       return { ...rest, spaces: spaces.slice(-40), memories: memories.slice(-60),
         tasks: (args.id ? tasks.filter(t => t.id === args.id) : tasks.slice(-30)).map(t =>
-          args.id ? t : { id: t.id, title: t.title, space: t.space, status: t.status, summary: t.summary.slice(0, 350) }) }
+          args.id ? t : { id: t.id, title: t.title, space: t.space, status: t.status, reviewOf:t.reviewOf, progress:t.progress, summary: t.summary.slice(0, 350) }) }
     }
   })
 }
@@ -57,7 +60,7 @@ export async function apply(ctx) {
   const { Service } = runtime('@deepseek-ai/cordis')
   const { principalOf } = runtime('@deepseek-ai/dsh-typert-protocol')
   const schema = z.object({
-    name: z.string(), style: z.string(), main: z.string().nullable(), paused: z.boolean(),
+    name: z.string(), style: z.string(), manualReview: z.boolean().optional(), main: z.string().nullable(), paused: z.boolean(),
     spaces: z.array(z.json()), tasks: z.array(z.json()), memories: z.array(z.json()),
     plans: z.array(z.json()), outbox: z.array(z.json())
   })
@@ -75,7 +78,9 @@ export async function apply(ctx) {
     if (!agent || !role || bound.has(agent)) return
     const unregister = agent.ctx.tools.register(tool(app, id, role === 'worker'))
     // Keep assistant schedules visible in one place, including the pause control.
-    const restore = agent.ctx.tools.restrict({deny: ['schedule_create', 'schedule_edit']})
+    const restore = agent.ctx.tools.restrict(role === 'main'
+      ? {allow:['ask_user_question']}
+      : {deny:['schedule_create','schedule_edit']})
     bound.set(agent, () => { unregister(); restore() })
   }
   const app = createAssistant({
@@ -95,8 +100,26 @@ export async function apply(ctx) {
       await api.create({ sessionId, agentPreset: 'standard', ...(workspaceId ? { workspaceId } : {}) })
       await rename(sessionId, title)
     },
-    async send(sessionId, text, requestId) {
-      await api.prompt({ sessionId, requestId, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(30000))
+    turn(id) { return ctx.agents.get(id)?.session.snapshotEvents().findLast(e=>e.type==='turn/start')?.data.turn },
+    async notify(item, task) {
+      const result = await api.resolveAgent(item.to)
+      if ('error' in result) throw result.error
+      const agent = result.agent
+      // Durable inbox receipts also cover a crash between enqueue and domain commit.
+      for (const event of agent.session.snapshotEvents()) {
+        const messages = event.type === 'agent/inbox/spliced' ? event.data.inserted :
+          event.type === 'user/message' ? [event.data] : []
+        if (messages.some(m=>m.source?.reportId===item.key || m.source?.rpcId===item.key)) return
+      }
+      const {createUserMessage,boundContextSummary} = runtime('@deepseek-ai/dsh-llm')
+      const source = { kind:'deepdeep-report', form:'notice', taskId:task.id, reportId:item.key,
+        summary:boundContextSummary(task.title) }
+      const content = [{type:'text',text:JSON.stringify({task:task.id,title:task.title,
+        status:task.status,reviewOf:task.reviewOf,result:item.text,files:task.files})}]
+      agent.followup(createUserMessage({source,content}))
+    },
+    async send(sessionId, text, requestId, mode='queue') {
+      await api.prompt({ sessionId, requestId, mode, content: [{ type: 'text', text }] }, AbortSignal.timeout(30000))
     },
     cancel(sessionId) { if (ctx.agents.get(sessionId)) api.cancel({ sessionId }) },
     schedule: (sessionId, title, prompt, timing) =>
@@ -111,7 +134,7 @@ export async function apply(ctx) {
     },
     async edit(id, active) {
       const result = await ctx.schedule.edit(active === 'delete' ? { id, action: 'delete' } :
-        { id, action: 'update', patch: { active } })
+        { id, action: 'update', patch: typeof active === 'object' ? active : { active } })
       if (!result.status && !result.deleted && active !== 'delete') throw new Error('Schedule is no longer available')
     }
   }, domain.global.get())
@@ -121,6 +144,13 @@ export async function apply(ctx) {
   ctx.on('agent/created', ({ agent }) => { bind(agent.id) })
   ctx.on('agent/disposed', ({ agent }) => { bound.get(agent)?.(); bound.delete(agent) })
   ctx.on('session/event', (session, event) => {
+    if (event.type==='user/message' && event.data.source?.kind==='deepdeep-report' && app.scope(session.id)==='main') {
+      const turn = session.snapshotEvents().findLast(e => e.type === 'turn/start')?.data.turn
+      app.recordReport(event.data.source.taskId,turn).catch(warn)
+    }
+    if (event.type==='user/message' && event.data.source?.kind==='user' && app.scope(session.id)==='worker') {
+      app.recordInput(session.id,event.data).catch(warn)
+    }
     if (event.type !== 'turn/end' || app.scope(session.id) !== 'worker') return
     history(session.id).then(events => app.finish(session.id, event, events)).catch(warn)
   })
