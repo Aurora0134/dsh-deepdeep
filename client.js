@@ -82,10 +82,6 @@ window.__ModuleLoader__.load({
         period:"."
       }
     }
-    const portrait='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none"> <path d="M29 16.8c0 6-4.7 10.3-11 10.3h-2.4l-5.4 3 .8-5C8.4 23.3 7 20.2 7 16.8 7 11.2 11.6 7 18 7s11 4.2 11 9.8Z" fill="#4976ee"/> <path d="M16.6 12.6v5.7a2.8 2.8 0 1 1-2.8-2.8h2.8m8-2.9v5.7a2.8 2.8 0 1 1-2.8-2.8h2.8" stroke="white" stroke-width="1.8" stroke-linecap="round"/> </svg>')
-    function Avatar({size=34}) {
-      return h('img',{src:portrait,width:size,height:size,alt:'',draggable:false,style:{flex:'none'}})
-    }
     const css = `
 
     .dd-space{--line:var(--dsw-alias-border-l1);--ink:var(--dsw-alias-label-primary);--muted:var(--dsw-alias-label-secondary);--paper:var(--dsw-alias-bg-base);--accent:var(--dsw-alias-brand-primary);--wash:color-mix(in srgb,var(--ink) 5%,transparent);display:flex;position:relative;isolation:isolate;height:100%;width:100%;min-width:0;overflow:hidden;color:var(--ink);background:var(--paper)}
@@ -214,6 +210,36 @@ window.__ModuleLoader__.load({
         const reply = await remote.request(input)
         if (!reply.ok || reply.value?.failure) throw Error(reply.value?.failure || reply.error?.code || t('unavailable'))
         return reply.value.data
+      }
+      // The package manager supplies the same local artwork it displays in the plugin list.
+      let portrait, pendingPortrait
+      async function loadPortrait() {
+        const manager = ctx.get('remote.pluginManager')
+        if (!manager) throw Error(t('unavailable'))
+        const reply = await manager.listBundles({names:[NS]})
+        const icon = reply.ok && reply.value.find(item=>item.name===NS)?.meta?.icon
+        if (!icon) throw Error(t('unavailable'))
+        portrait = icon
+        return icon
+      }
+      function Avatar({size=34}) {
+        const [src,show] = useState(portrait)
+        useEffect(()=>{
+          if (src) return
+          let live=true, timer, retry=1500
+          function load() {
+            if(portrait)return show(portrait)
+            pendingPortrait ??= loadPortrait().finally(()=>{pendingPortrait=undefined})
+            pendingPortrait.then(value=>{if(live)show(value)},()=>{
+              if(live)timer=setTimeout(load,retry)
+              retry=Math.min(60000,retry*2)
+            })
+          }
+          load()
+          return ()=>{live=false;clearTimeout(timer)}
+        },[src])
+        if(!src)return h('span',{'aria-hidden':true,style:{width:size,height:size,display:'grid',placeItems:'center',fontSize:size*.7}},'d')
+        return h('img',{src,width:size,height:size,alt:'',draggable:false,style:{flex:'none'}})
       }
       const row = (...children) => h('div', {className:'dd-row'}, ...children)
       const sub = text => h('span',{className:'dd-sub'},text)
@@ -774,7 +800,37 @@ window.__ModuleLoader__.load({
       }
       const subscribeIdentity=fn=>{identityListeners.add(fn);return ()=>identityListeners.delete(fn)}
       const useIdentity=()=>R.useSyncExternalStore(subscribeIdentity,()=>identity)
+      const {createPortal}=require('react-dom')
+      // DSH only exempts its own Plugins entry from unpinning. Keep this row out
+      // of the pin registry, but inside the same scrolling navigation and tab order.
+      function useNavigationSeat(anchor) {
+        const [seat,setSeat]=useState(null)
+        R.useLayoutEffect(()=>{
+          const action=anchor.current.closest('[data-slot="sidebar.session.action"]')
+          const sidebar=anchor.current.closest('[data-slot="sidebar"]')
+          // The narrow rail keeps the scroll node but omits its marker.
+          const scroll=sidebar?.querySelector('[data-sidebar-scrollport]') ??
+            action?.parentElement?.nextElementSibling?.firstElementChild
+          if(!scroll)return
+          const host=scroll.ownerDocument.createElement('div')
+          host.className='dd-entry'
+          function mount() {
+            const nav=scroll.querySelector(':scope > nav')
+            if(!nav)host.remove()
+            else if(host.parentElement!==nav)nav.prepend(host)
+            setSeat(nav?host:null)
+          }
+          mount()
+          // A profile may load or disable its first panel after the sidebar mounts.
+          const observer=new MutationObserver(mount)
+          observer.observe(scroll,{childList:true})
+          return ()=>{observer.disconnect();host.remove()}
+        },[])
+        return seat
+      }
       function Launcher({children,wide,usePanelInfo}) {
+        const anchor=useRef(null)
+        const seat=useNavigationSeat(anchor)
         const profile=useIdentity()
         const active=usePanelInfo(info=>info.activePanelId===NS)
         useEffect(()=>{
@@ -794,20 +850,30 @@ window.__ModuleLoader__.load({
         const sessions=ctx.get('sessions')
         const legacy=[profile.main,...profile.tasks].filter(id=>
           /^[0-9a-f-]{36}$/i.test(id)&&sessions.list.getSnapshot().byId[id]?.origin!=='side')
-        return h('div',{className:'dd-launcher','data-wide':!!wide},children,
+        const label=profile.name+' · '+t('title')
+        const entry=h('button',{type:'button',className:'dd-launch',title:label,'aria-label':label,
+          'data-wide':!!wide,'aria-current':active?'page':undefined,onClick:()=>ctx.get('layout').selectPanel(NS)},
+          h('span',{className:'dd-glyph'},h(Avatar,{size:wide?18:20})),
+          wide&&h('span',{className:'dd-label'},profile.name),
+          wide&&profile.unread>0&&h('span',{className:'dd-badge'},profile.unread))
+        return h('div',{className:'dd-launcher',ref:anchor},children,
           h('style',null,`
           .dd-launcher{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;width:100%}
           .dd-launcher [data-slot-children="sidebar.session.action"]{display:flex;width:100%}
-          .dd-launch{font:inherit;display:flex;align-items:center;gap:9px;border:0;background:transparent;color:inherit;cursor:pointer;padding:7px 10px;min-height:34px;border-radius:9px;text-align:start;width:100%}
-          .dd-launch:is(:hover,[aria-current=true]){background:color-mix(in srgb,currentColor 8%,transparent)}
-          .dd-launch>span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-          .dd-launch img{flex:none}
-          .dd-launcher[data-wide=false] .dd-launch{padding:5px;justify-content:center}
-          .dd-launch .dd-badge{font-size:11px;padding:0 5px;border-radius:12px;color:var(--dsw-alias-bg-base);background:var(--dsw-alias-label-primary)}
+          .dd-entry{min-width:0;flex:none}
+          .dd-launch{--inset:var(--dsh-sidebar-paint-inset,3px);display:flex;align-items:center;gap:var(--dsh-sidebar-label-gap,6px);
+            box-sizing:border-box;width:100%;min-height:32px;margin:0;padding:5px calc(var(--dsh-sidebar-row-padding,12px) - var(--inset));
+            border:0;border-inline:var(--inset) solid transparent;border-radius:var(--dsw-radius-md);background:transparent;
+            background-clip:padding-box;font:inherit;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;text-align:start}
+          .dd-launch:is(:hover,:focus-visible,[aria-current=page]){background-color:var(--dsw-alias-interactive-bg-hover)}
+          .dd-launch:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
+          .dd-launch .dd-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+          .dd-launch .dd-glyph{flex:none;display:flex;align-items:center;justify-content:center;width:16px}
+          .dd-glyph img{max-width:none}
+          .dd-launch[data-wide=false]{border:0;width:36px;height:36px;padding:0;justify-content:center}
+          .dd-launch .dd-badge{margin-inline-start:auto;font-size:11px;line-height:17px;padding:0 5px;border-radius:12px;color:var(--dsw-alias-bg-base);background:var(--dsw-alias-label-primary)}
           `+(legacy.length?legacy.map(id=>'[data-row-key="session:'+id+'"]').join(',')+'{display:none!important}':'')),
-          h('button',{type:'button',className:'dd-launch',title:profile.name+' · '+t('title'),'aria-label':profile.name+' · '+t('title'),
-            'aria-current':active,onClick:()=>ctx.get('layout').selectPanel(NS)},
-            h(Avatar,{size:23}),wide&&h('span',null,profile.name),wide&&profile.unread>0&&h('span',{className:'dd-badge'},profile.unread)))
+          seat?createPortal(entry,seat):entry)
       }
       // Hand old workspace/search links back to the assistant without reading unrelated conversations.
       function Dock({sessionId,usePanelInfo}) {
