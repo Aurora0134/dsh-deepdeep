@@ -13,6 +13,10 @@ window.__ModuleLoader__.load({
     }] }
     const strings = {
       zh: {
+        sent:'已送达主会话', steer:'立即补充', withdraw:'撤回', queued:'等待发送', queueChanged:'这条消息已开始处理，请直接补充。', preview:'交付物预览', nextPage:'下一页', prevPage:'上一页', revealFile:'在文件夹中显示', noPreview:'无法预览该文件。可复制路径或在文件夹中查看。', detailError:'错误详情',
+        rename:'修改名字', older:'查看更早的消息', today:'今天', yesterday:'昨天', typing:'正在回复', sending:'发送中…', latest:'回到最新消息',
+        interrupted:'本次回复已中断，可以继续发送消息。', length:'本次回复达到长度限制。', reply:'引用回复', copyText:'复制', code:'代码',
+        unwrap:'取消换行', wrap:'自动换行', footnotes:'脚注', picture:'图片', openFailed:'无法打开文件，可在任务详情复制路径。', message:'发送消息',
         approval:"待审批", manualReview:"由我验收", autoReview:"允许助理核对后验收", reviewMode:"结果验收",
         manualHint:"切换后只影响后续验收。任务执行权限和审批仍由 DSH 管理。", moreTasks:"查看全部任务", question:"等待答复", other:"待处理", undelivered:"尚未投递", title:"个人助理", activity:"活动",
         spaces:"事项", files:"交付物", plans:"定时跟进", memories:"记忆", profile:"偏好", pauseAll:"暂停跟进", resumeAll:"恢复跟进",
@@ -35,10 +39,14 @@ window.__ModuleLoader__.load({
         suggested:"建议记住", adopt:"记住", later:"暂不保存", request:"交办",
         submit:"发送", offline:"无法载入对话", keep:"保留原时间", automatic:"按内容自动归类",
         reviewing:"复核中", errorDraft:"草稿正在发送，请稍后再试",
-        followTask:"在主对话中引用", quote:"关于「", quoteEnd:"」，", openNative:"在 DSH 中打开", noData:"暂时没有记录",
+        followTask:"在主对话中引用", quote:"关于「", quoteEnd:"」，", noData:"暂时没有记录",
         period:"。"
       },
       en: {
+        sent:'Delivered to the conversation', steer:'Send now', withdraw:'Withdraw', queued:'Queued', queueChanged:'This message has already started. Send a follow-up instead.', preview:'Preview file', nextPage:'Next page', prevPage:'Previous page', revealFile:'Show in folder', noPreview:'Preview unavailable. Copy the path or reveal it in a folder.', detailError:'Error details',
+        rename:'Change name', older:'Earlier messages', today:'Today', yesterday:'Yesterday', typing:'Typing', sending:'Sending…', latest:'Latest messages',
+        interrupted:'Reply interrupted. You can send another message.', length:'Reply length limit reached.', reply:'Quote reply', copyText:'Copy', code:'Code',
+        unwrap:'Unwrap', wrap:'Wrap', footnotes:'Footnotes', picture:'Image', openFailed:'Could not open file. Copy its path in task details.', message:'Message',
         manualReview:"I’ll accept results", autoReview:"Assistant may accept after checking", reviewMode:"Acceptance",
         manualHint:"This affects future acceptance only. Harness controls permissions and approvals.", moreTasks:"All tasks", approval:"Needs approval", question:"Needs a reply", other:"Needs input", undelivered:"Not delivered",
         title:"Personal assistant", activity:"Activity", spaces:"Spaces", files:"Deliverables",
@@ -70,15 +78,13 @@ window.__ModuleLoader__.load({
         request:"Delegate", submit:"Send", offline:"Could not load conversation",
         keep:"Keep schedule", automatic:"Group automatically",
         reviewing:"Checking", errorDraft:"Draft busy. Try again shortly.",
-        followTask:"Mention in main chat", quote:"About “", quoteEnd:"”, ", openNative:"Open in DSH", noData:"No entries yet",
+        followTask:"Mention in main chat", quote:"About “", quoteEnd:"”, ", noData:"No entries yet",
         period:"."
       }
     }
-    function Icon({ size = 22 }) {
-      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill:'none', stroke:'currentColor', strokeWidth:1.65,
-        strokeLinejoin:'round', strokeLinecap:'round', 'aria-hidden':true },
-        h('path',{ d:'M21.5 11.5c0 5-4 8.5-9.5 8.5h-2l-4.5 2.3.8-4.1A8 8 0 0 1 2.5 11.5C2.5 6.6 6.6 3 12 3s9.5 3.6 9.5 8.5Z' }),
-        h('path',{d:'M10.7 8v4.5a2.1 2.1 0 1 1-2.1-2.1h2.1M17.5 8v4.5a2.1 2.1 0 1 1-2.1-2.1h2.1'}))
+    const portrait='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none"> <path d="M29 16.8c0 6-4.7 10.3-11 10.3h-2.4l-5.4 3 .8-5C8.4 23.3 7 20.2 7 16.8 7 11.2 11.6 7 18 7s11 4.2 11 9.8Z" fill="#4976ee"/> <path d="M16.6 12.6v5.7a2.8 2.8 0 1 1-2.8-2.8h2.8m8-2.9v5.7a2.8 2.8 0 1 1-2.8-2.8h2.8" stroke="white" stroke-width="1.8" stroke-linecap="round"/> </svg>')
+    function Avatar({size=34}) {
+      return h('img',{src:portrait,width:size,height:size,alt:'',draggable:false,style:{flex:'none'}})
     }
     const css = `
 
@@ -104,11 +110,8 @@ window.__ModuleLoader__.load({
     .dd-ui .dd-primary:hover{background:var(--accent);filter:brightness(.9)}
     .dd-ui .dd-quiet{background:none;color:var(--muted);padding:6px}
     .dd-bar{display:flex;gap:8px;align-items:center;min-height:52px;padding:6px 14px;flex:none}
-    .dd-bar .dd-person{background:none;padding:3px 7px;font-size:15px;font-weight:600}
-    .dd-bar .dd-person svg{flex:none}
     .dd-count{min-width:16px;padding:0 4px;line-height:16px;text-align:center;border-radius:10px;background:var(--accent);color:var(--paper);font-size:11px}
     .dd-welcome{display:flex;flex:1 0 auto;flex-direction:column;gap:10px;width:min(840px,92%);margin:0 auto;padding:16px 0 10px;align-items:flex-start}
-    .dd-welcome .dd-hello{align-self:center;display:flex;flex-direction:column;padding:4px 10px 12px;background:none;font-weight:600;font-size:15px}
     .dd-welcome p{font-size:15px;line-height:1.75;background:var(--wash);padding:10px 15px;border-radius:17px;max-width:min(86%,550px);text-wrap:pretty}
     .dd-welcome .dd-chips{margin-top:auto;padding-top:32px}
     .dd-chips button{background:none;border:1px solid var(--line);border-radius:20px;padding:6px 12px}
@@ -138,16 +141,67 @@ window.__ModuleLoader__.load({
     .dd-ui .dd-dot[data-state=running]{border:1px solid var(--accent);background:none;box-shadow:0 0 0 3px var(--wash)}
     .dd-ui .dd-dot[data-state=accepted]{opacity:.35}
     .dd-ui .dd-dot[data-new=true]{background:var(--accent)}
-    .dd-ui .dd-highlight{background:var(--wash);border-radius:12px;margin:8px 0}
-    .dd-ui .dd-file{max-width:100%;overflow-wrap:anywhere;white-space:normal}
     .dd-ui .dd-crumb{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .dd-tail{margin:8px 0;display:grid;gap:6px;max-width:520px}
     .dd-tail .dd-item{background:var(--wash);border:1px solid var(--line);border-radius:12px}
     @media(prefers-reduced-motion:no-preference){.dd-ui button{transition:background .14s}}
 
-    .dd-ui .dd-person{min-width:0;max-width:65%;overflow-wrap:anywhere}
-    .dd-ui .dd-bar button:not(.dd-person){flex-shrink:0}
+    .dd-ui .dd-bar button{flex-shrink:0}
     .dd-ui .dd-grow{overflow-wrap:anywhere}
+    .dd-top{position:relative;flex:none;padding:12px 10px 5px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start}
+    .dd-top>.dd-controls{display:flex;justify-content:flex-end;align-items:center;gap:4px;grid-column:3}
+    .dd-contact{display:flex;grid-column:2;flex-direction:column;gap:3px;align-items:center;max-width:min(55vw,320px)}
+    .dd-contact .dd-hello{position:relative;background:none;padding:0}
+    .dd-contact .dd-count{position:absolute;right:-3px;top:0}
+    .dd-contact .dd-name{position:relative;max-width:100%;padding:3px 23px;font-size:15px;line-height:20px;background:none;border-radius:20px;border:1px solid var(--line);font-weight:600}
+    .dd-name span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .dd-name svg{position:absolute;right:6px;opacity:.45}
+    .dd-contact form.dd-rename{display:flex;align-items:center;gap:4px;padding:0;border:0}
+    .dd-rename input{max-width:155px;padding:5px 9px}
+    .dd-contact .dd-rename button{flex:none}
+    .dd-native [data-slot='conversation.input.left'],.dd-native [data-slot='conversation.input.plan'],.dd-native [data-slot='conversation.input.activity'],.dd-native [data-composer-dock],
+    .dd-native[data-main=true] [data-slot='conversation.input.permission']{display:none!important}
+    .dd-feed{flex:1 0 auto;display:flex;flex-direction:column;width:min(860px,93%);margin:0 auto;gap:9px;padding:8px 0 16px;min-width:0;overflow-anchor:none;color:var(--ink)}
+    .dd-feed .dd-welcome{width:100%;padding-top:12px}
+    .dd-clock,.dd-older,.dd-failure{align-self:center;margin:12px 0 6px;color:var(--muted);font-size:12px;line-height:1.6}
+    .dd-failure{padding:9px 12px;border:1px solid var(--line);border-radius:14px;max-width:90%;overflow-wrap:anywhere}
+    .dd-older,.dd-latest,.dd-tools button{cursor:pointer;border:none;background:none}
+    .dd-older:hover{text-decoration:underline}
+    .dd-message{align-self:flex-start;display:flex;align-items:flex-start;flex-direction:column;max-width:85%;position:relative;min-width:0}
+    .dd-message[data-from=me]{align-self:flex-end;align-items:flex-end}
+    .dd-receipt{position:absolute;right:-2px;bottom:-8px;display:grid;place-items:center;background:#1878d6;color:white;border:2px solid var(--paper);border-radius:50%;width:19px;height:19px}
+    .dd-receipt svg{stroke-width:3}
+    .dd-message small{font-size:11px;color:var(--muted)}
+    .dd-bubble{padding:10px 15px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:19px;max-width:100%;min-width:0;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+    .dd-bubble :is(p,li){font-size:inherit;line-height:1.65}
+    .dd-bubble :is(img,video){max-width:100%;max-height:260px;object-fit:contain;border-radius:12px}
+    .dd-bubble pre,.dd-bubble table{max-width:100%;overflow:auto}
+    .dd-plain{white-space:pre-wrap;user-select:text}
+    .dd-message[data-from=me] .dd-bubble{background:#1878d6;color:white}
+    .dd-inline-file{display:flex;gap:6px;align-items:center}
+    .dd-tools{display:flex;gap:1px;position:absolute;left:100%;top:4px;padding:0 3px;opacity:0;transition:opacity .12s}
+    .dd-message[data-from=me] .dd-tools{left:auto;right:100%}
+    .dd-message:hover .dd-tools,.dd-tools:focus-within{opacity:1}
+    .dd-tools button{padding:4px;color:var(--muted);border-radius:7px;display:flex}
+    .dd-tools button:hover{background:var(--wash);color:var(--ink)}
+    .dd-tools svg{width:15px;height:15px}
+    .dd-message .dd-tail{margin:6px 0 0;min-width:min(245px,100%);max-width:min(100%,440px)}
+    .dd-message .dd-tail .dd-item{padding:7px 10px}
+    .dd-tail .dd-attachment{margin-top:4px}
+    .dd-latest{display:grid;place-items:center;position:sticky;bottom:calc(var(--dsh-composer-height,130px) + 8px);align-self:center;border:1px solid var(--line);box-shadow:0 2px 10px #0002;background:var(--paper);border-radius:50%;width:34px;height:34px;z-index:3}
+    .dd-typing{display:flex;gap:4px;padding:16px 20px;align-self:flex-start;border-radius:22px;background:var(--wash)}
+    .dd-typing i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+    @media(prefers-reduced-motion:no-preference){.dd-typing i{animation:dd-pulse 1.2s ease-in-out infinite}.dd-typing i:nth-child(2){animation-delay:.15s}.dd-typing i:nth-child(3){animation-delay:.3s}}
+    @keyframes dd-pulse{0%,70%,100%{opacity:.35}35%{opacity:1;transform:translateY(-2px)}}
+    .dd-space{container-type:inline-size}
+    @container(max-width:560px){.dd-message{max-width:82%}.dd-tools{flex-direction:column}.dd-top{padding:6px}.dd-top .dd-contact{max-width:47vw}.dd-rename button{padding:5px}.dd-contact .dd-hello img{width:39px;height:39px}.dd-top .dd-controls{gap:1px}.dd-rename input{width:95px}}
+    @media(hover:none){.dd-tools{opacity:.8}}
+    .dd-native [data-queue-dock],.dd-native [data-testid="todo-panel"]{display:none!important}
+    .dd-waiting{display:grid;gap:5px;max-height:10em;overflow:auto}
+    .dd-waiting .dd-row{background:var(--wash);padding:7px 10px;border-radius:12px}
+    .dd-waiting button{padding:3px 6px}
+    .dd-native [data-composer-placeholder]{color:var(--muted)}
+    .dd-ui .dd-code{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
     .dd-panel[hidden]{display:none}
     `
     return { inject: ['slots', 'locale', 'remote'], apply(ctx) {
@@ -174,24 +228,18 @@ window.__ModuleLoader__.load({
         ...(change ? {value,onChange:e=>change(e.target.value)} : {defaultValue:value})},
         choices.map(([id,text])=>h('option',{key:id,value:id},text)))
       const R = require('react')
+      const {MarkdownText}=require('@deepseek-ai/dsh-client-ui-primitives')
       const Surface = R.createContext(null)
       const conversation = NS + '.thread'
       const glyphs = {
-        panel:'M4 4h16v16H4zM14 4v16', back:'M14 5l-7 7 7 7', close:'M6 6l12 12M18 6 6 18',
+        check:'M5 12l5 5L20 7',pencil:'M4 16l12-12 4 4L8 20H4zM14 6l4 4',reply:'M10 6l-6 6 6 6M4 12h9q7 0 7 7',
+        copy:'M9 9h11v12H9zM5 15H4V3h11v2',panel:'M4 4h16v16H4zM14 4v16', back:'M14 5l-7 7 7 7', close:'M6 6l12 12M18 6 6 18',
         plus:'M12 5v14M5 12h14', next:'M9 5l7 7-7 7', file:'M6 3h8l5 5v13H6zM14 3v6h5M9 13h6M9 17h5',
         more:'M5 12h.1m6.9 0h.1m6.9 0h.1', down:'M5 9l7 7 7-7', time:'M12 3a9 9 0 1 0 .1 0M12 7v6l4 2'
       }
       const glyph = (key,size=18) => h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
         strokeWidth:key==='more'?3.4:1.7,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:glyphs[key]}))
       const iconBtn = (icon,key,click) => h('button',{className:'dd-quiet',type:'button',title:t(key),'aria-label':t(key),onClick:click},glyph(icon))
-      function Avatar({size=34}) {
-        return h('svg',{width:size,height:size,viewBox:'0 0 60 60','aria-hidden':true},
-          h('path',{d:'M30 15Q29 3 17 6q2 8 13 9Q33 3 43 5q0 8-13 10',fill:'#659fff'}),
-          h('path',{d:'M8 31Q8 12 30 12t22 19l5 9q-5 3-9-1Q45 51 30 51T12 39Q8 43 3 40Z',fill:'#5888ef'}),
-          h('rect',{x:12,y:20,width:36,height:23,rx:11.5,fill:'#182d55',stroke:'#a6ccff',strokeWidth:2}),
-          ...[22,38].map(x=>h('rect',{key:x,x:x-2.2,y:27,width:4.4,height:9,rx:2.2,fill:'#e5fcff'})),
-          h('path',{d:'M27 35q3 3 6 0',stroke:'#90ddff',fill:'none',strokeLinecap:'round',strokeWidth:1.6}))
-      }
       const count = n => n>0 ? h('span',{className:'dd-count'},n) : null
       const statusOf = (data,x) => data.pending.some(p=>p.task===x.id&&!p.report)?'undelivered':data.attention[x.id] || x.status
       function TaskLink({task,flat=false}) {
@@ -203,30 +251,248 @@ window.__ModuleLoader__.load({
             sub(t(state)+(flat&&!task.progress&&state!=='waiting'?'':' · '+(task.status==='running'?task.progress||task.instruction:task.summary||task.instruction)))),
           glyph('next',14))
       }
-      function ReportTail({sessionId,turn,openFile}) {
-        const surface=R.useContext(Surface)
-        if(!surface || surface.data.main!==sessionId)return null
-        const linked=surface.data.tasks.filter(x=>x.turns?.includes(turn.turn))
-        if(!linked.length)return null
-        return h('div',{className:'dd-ui dd-tail'},...linked.map(x=>h('div',{key:x.id},
-          h(TaskLink,{task:x,flat:true}),...x.files.map(path=>h('button',{key:path,className:'dd-file',title:path,
-            onClick:()=>{try{openFile(path)}catch(e){surface.fail(e.message)}}},glyph('file'),path.split(/[\\/]/).pop() || path)))))
+      function AvatarName({data,jump,run,busy}) {
+        const [editing,change]=useState(false)
+        const [draft,type]=useState('')
+        return h('div',{className:'dd-contact'},
+          h('button',{className:'dd-hello',type:'button',onClick:()=>jump('activity'),title:t('activity'),'aria-label':t('activity')},
+            h(Avatar,{size:54}),count(data.tasks.filter(x=>x.unread).length)),
+          editing?h('form',{className:'dd-rename',onSubmit:e=>{
+            e.preventDefault()
+            if(draft.trim())run({action:'profile',name:draft.trim()},()=>change(false))
+          }},h('input',{maxLength:40,autoFocus:true,required:true,value:draft,'aria-label':t('name'),
+            onFocus:e=>e.target.select(),onChange:e=>type(e.target.value),onKeyDown:e=>{
+              if(e.key==='Escape'&&!e.nativeEvent.isComposing)change(false)
+            }}),h('button',{type:'submit',disabled:busy||!draft.trim()},t('save')),iconBtn('close','back',()=>change(false))):
+            h('button',{type:'button',className:'dd-name',title:t('rename'),onClick:()=>{type(data.name);change(true)}},
+              h('span',null,data.name),glyph('pencil',12)))
       }
       function Welcome({inputActions}) {
-        const {data,jump,fail}=R.useContext(Surface)
+        const {data,fail}=R.useContext(Surface)
         const draft=key=>{
-          if(!inputActions.insertText(t(key),inputActions.captureInsertion())) fail(t('errorDraft'))
+          if(!inputActions.insertText(t(key),inputActions.captureInsertion()))fail(t('errorDraft'))
         }
         return h('div',{className:'dd-ui dd-welcome'},
-          h('button',{className:'dd-hello',title:t('activity'),onClick:()=>jump('activity')},h(Avatar,{size:64})),
           h('p',null,t('greet')+data.name+t('period')),h('p',null,t('welcome')),h('p',null,t('tip')),
           h('div',{className:'dd-row dd-chips'},...[1,2,3].map(i=>h('button',{key:i,type:'button',onClick:()=>draft('draft'+i)},t('starter'+i)))))
       }
-      function Views(props) {
-        const {data}=R.useContext(Surface)
-        const empty=props.useSession(s=>s.blank&&!s.running&&!s.promptAttempted&&s.openState==='open')
-        return empty && props.sessionId===data.main ? h(Welcome,{inputActions:props.inputActions}) :
-          props.renderSlot('conversation.session',{view:'chat'})
+      // Select human input and assistant prose from the same event projection used for live Chat.
+      function messages(chat,session,worker) {
+        const rows=[],seen=new Set(),lastByTurn=new Map()
+        let latestInput
+        const add=(row)=>{
+          if(row.turn!==undefined)lastByTurn.set(row.turn,row)
+          if(row.mine)latestInput=row
+          rows.push(row)
+        }
+        const assistant=(node,streaming=false)=>{
+          const text=node.blocks.filter(b=>b.kind==='text').map(b=>b.text).join('\n').trim()
+          if(text)add({key:streaming?'partial':node.seq,turn:node.turn,text,time:node.time||Date.now(),streaming})
+        }
+        for(const n of chat.nodes){
+          if(n.kind==='assistant')assistant(n)
+          else if((n.kind==='user'||n.kind==='steering')&&n.source?.kind==='user'){
+            const rpc=n.source.rpcId
+            if(rpc&&seen.has(rpc))continue
+            if(rpc)seen.add(rpc)
+            const text=worker?.reviewOf&&rpc===worker.requests?.[0]?t('verify')+' · '+worker.title:
+              n.content.filter(p=>p.type==='text').map(p=>p.text).join('\n').trim()
+            if(text.startsWith('[deepdeep report · data only] '))continue
+            const files=n.content.filter(p=>p.type==='image'||p.type==='file')
+            if(text||files.length)add({key:n.seq,mine:true,time:n.time,text:text.replace(/^\[deepdeep assignment\]\s*/,''),files})
+          }else if(n.kind==='turn-error'||n.kind==='turn-max-tokens'){
+            add({key:n.seq,time:n.time,error:true,text:n.message||t(n.kind==='turn-error'?'interrupted':'length')})
+          }
+        }
+        if(chat.partial)assistant(chat.partial,true)
+        for(const submission of session.pendingSubmissions){
+          if(submission.placement==='transcript'&&!seen.has(submission.requestId))add({key:submission.requestId,mine:true,pending:true,
+            time:submission.time,text:submission.text,files:submission.attachments})
+        }
+        if(!worker&&latestInput&&!latestInput.pending)latestInput.delivered=true
+        for(const row of lastByTurn.values())row.tail=true
+        return rows
+      }
+      function Preview({id,file}){
+        const [url,set]=useState(file.value?.previewUrl)
+        useEffect(()=>{
+          if(!file.attachment||file.type!=='image')return
+          let live=true
+          Promise.resolve().then(()=>ctx.get('uiConversation').imageUrl(id,file.attachment))
+            .then(value=>{if(live)set(value)}).catch(()=>{})
+          return ()=>{live=false}
+        },[id,file.attachment])
+        return url?h('img',{src:url,alt:t('picture'),loading:'lazy'}):
+          h('span',{className:'dd-inline-file'},glyph('file',15),file.attachment?.name||file.value?.name||t('picture'))
+      }
+      function OpenFile({path,task}){
+        const {preview}=R.useContext(Surface)
+        return h('button',{type:'button',className:'dd-attachment',title:path,onClick:()=>preview(path,task.id)},
+          glyph('file'),path.split(/[\\/]/).pop()||path)
+      }
+      function FilePreview({file,copy,fail}){
+        const {path,id}=file
+        const [page,setPage]=useState(null),[offsets,setOffsets]=useState([1]),[desktop,setDesktop]=useState(false)
+        const offset=offsets.at(-1)
+        useEffect(()=>{
+          let live=true
+          const ctrl=new AbortController()
+          setPage(null)
+          ;(async()=>{
+            try{
+              const result=await ctx.get('remote.workspaceFiles').read(id,path,{offset,limit:120},ctrl.signal)
+              if(live)setPage(result.ok?result.value:false)
+            }catch{if(live)setPage(false)}
+          })()
+          return ()=>{live=false;ctrl.abort()}
+        },[id,path,offset])
+        useEffect(()=>{
+          let live=true
+          ;(async()=>{
+            try{
+              const res=await ctx.get('remote.desktopFiles').canOpen()
+              if(live)setDesktop(res.ok&&res.value)
+            }catch{}
+          })()
+          return ()=>{live=false}
+        },[])
+        const reveal=async()=>{
+          try{if((await ctx.get('remote.desktopFiles').open({path,action:'reveal'})).ok)return}catch{}
+          fail(t('openFailed'))
+        }
+        return h('article',null,h('h2',null,path.split(/[\\/]/).pop()),sub(path),
+          row(copy(path),desktop&&btn('revealFile',reveal)),
+          page?h('pre',{className:'dd-code'},page.text):sub(t(page===null?'loading':'noPreview')),
+          row(offsets.length>1&&btn('prevPage',()=>setOffsets(offsets.slice(0,-1))),
+            page&&!page.eof&&page.lines>0&&btn('nextPage',()=>setOffsets([...offsets,offset+page.lines]))))
+      }
+      function clockLabel(time) {
+        const date=new Date(time),now=new Date(),yesterday=new Date()
+        yesterday.setDate(now.getDate()-1)
+        const day=date.toDateString()===now.toDateString()?t('today'):
+          date.toDateString()===yesterday.toDateString()?t('yesterday'):date.toLocaleDateString()
+        return day+' '+date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})
+      }
+      const labels={code:{copyLabel:t('copyText'),copiedLabel:t('copied'),toolbarLabels:{
+        codeLabel:t('code'),wrapLabel:t('wrap'),unwrapLabel:t('unwrap')}},footnotes:t('footnotes')}
+      function Bubble({item,id,actions,related}) {
+        const {fail,tell}=R.useContext(Surface)
+        const reply=()=>{
+          const excerpt=item.text.slice(0,350).replace(/\n/g,'\n> ')
+          if(!actions.insertText('> '+excerpt+(item.text.length>350?'…':'')+'\n\n',actions.captureInsertion()))fail(t('errorDraft'))
+        }
+        const copy=async()=>{
+          try{await navigator.clipboard.writeText(item.text);tell(t('copied'))}
+          catch(e){fail(e.message)}
+        }
+        if(item.error)return h('details',{className:'dd-failure',role:'alert'},
+          h('summary',null,t('interrupted')+' · '+t('detailError')),item.text)
+        return h('div',{className:'dd-message','data-from':item.mine?'me':'agent'},
+          h('div',{className:'dd-bubble'},
+            item.files?.map((file,i)=>h(Preview,{key:i,id,file})),
+            item.mine?h('div',{className:'dd-plain'},item.text):
+              h(MarkdownText,{text:item.text,streaming:!!item.streaming,labels})),
+          item.delivered&&h('span',{className:'dd-receipt',role:'img','aria-label':t('sent'),title:t('sent')},glyph('check',12)),
+          item.pending?h('small',{role:'status'},t('sending')):
+            !item.streaming&&item.text&&h('div',{className:'dd-tools'},
+              iconBtn('reply','reply',reply),iconBtn('copy','copyText',copy)),
+          related?.length>0&&h('div',{className:'dd-tail dd-ui'},...related.map(task=>h('div',{key:task.id},
+            h(TaskLink,{task,flat:true}),...task.files.map(path=>h(OpenFile,{path,task,key:path})))) ))
+      }
+      function Pending({id,session,inbox}){
+        const {fail}=R.useContext(Surface)
+        const items=[]
+        const seen=new Set(session.pendingSubmissions.filter(p=>p.placement==='transcript').map(p=>p.requestId))
+        for(const slot of ['next-step','next-turn']){
+          for(const entry of inbox?.[slot]||[]){
+            const source=entry.source
+            if(source?.kind!=='user'||seen.has(source.rpcId))continue
+            const text=entry.content.filter(p=>p.type==='text').map(p=>p.text).join(' ')
+            if(text.startsWith('[deepdeep report · data only] '))continue
+            seen.add(source.rpcId)
+            items.push({id:entry.id,text,canSteer:slot==='next-turn'&&session.running})
+          }
+        }
+        for(const p of session.pendingSubmissions){
+          if(!seen.has(p.requestId))items.push({text:p.text,key:p.requestId})
+        }
+        const update=async(itemId,kind)=>{
+          try{
+            const reply=await ctx.get('sessions').binding(id).session.updateQueue(itemId,{kind})
+            if(!reply.ok)fail(t('queueChanged'))
+          }catch{fail(t('queueChanged'))}
+        }
+        if(!items.length)return null
+        return h('div',{className:'dd-waiting dd-ui'},...items.map(item=>h('div',{className:'dd-row',key:item.id||item.key},
+          sub(t('queued')),grow(h('span',{className:'dd-crumb'},item.text||t('files'))),
+          item.canSteer&&btn('steer',()=>update(item.id,'steer')),
+          item.id&&btn('withdraw',()=>update(item.id,'remove')))))
+      }
+      function Views({useSession,useChat,useProjection,inputActions,sessionId}) {
+        const {data,fail}=R.useContext(Surface)
+        const session=useSession(s=>s)
+        const chat=useChat(s=>s.legacy)
+        const inbox=useProjection('inbox')
+        const main=sessionId===data.main
+        const worker=main?undefined:data.tasks.find(x=>x.id===sessionId)
+        const rows=R.useMemo(()=>messages(chat,session,worker),[chat,session,worker])
+        const link=R.useMemo(()=>{
+          const byTurn=new Map()
+          if(main)for(const task of data.tasks)for(const turn of (task.turns||[]).slice(-1)){
+            if(!byTurn.has(turn))byTurn.set(turn,[])
+            byTurn.get(turn).push(task)
+          }
+          return byTurn
+        },[data.tasks,main])
+        const root=useRef(null),pinned=useRef(true),offset=useRef(null)
+        const [away,setAway]=useState(false)
+        const follow=()=>{
+          const scroller=root.current?.closest('[data-conversation-scroll]')
+          if(scroller){pinned.current=true;scroller.scrollTop=scroller.scrollHeight;setAway(false)}
+        }
+        R.useLayoutEffect(()=>{
+          const body=root.current,scroller=body.closest('[data-conversation-scroll]')
+          if(!scroller)return
+          const onScroll=()=>{
+            if(scroller.clientHeight===0||offset.current!==null)return
+            pinned.current=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<72
+            setAway(!pinned.current)
+          }
+          const observer=new ResizeObserver(()=>{
+            if(pinned.current&&offset.current===null&&scroller.clientHeight)follow()
+          })
+          observer.observe(body)
+          observer.observe(scroller)
+          scroller.addEventListener('scroll',onScroll,{passive:true})
+          return ()=>{observer.disconnect();scroller.removeEventListener('scroll',onScroll)}
+        },[sessionId])
+        R.useLayoutEffect(()=>{
+          const scroller=root.current?.closest('[data-conversation-scroll]')
+          if(!scroller)return
+          if(offset.current!==null&&!session.loadingOlder){
+            scroller.scrollTop=scroller.scrollHeight-offset.current
+            offset.current=null
+          }else if(pinned.current)follow()
+        },[rows,session.loadingOlder])
+        const older=async()=>{
+          const scroller=root.current.closest('[data-conversation-scroll]')
+          offset.current=scroller.scrollHeight-scroller.scrollTop
+          try{await ctx.get('sessions').binding(sessionId).session.loadOlder()}
+          catch(e){offset.current=null;fail(e.message)}
+        }
+        const empty=main&&session.blank&&!session.running&&!session.promptAttempted&&session.openState==='open'
+        return h('div',{ref:root,className:'dd-feed'},
+          empty&&h(Welcome,{inputActions}),
+          session.hasMore&&h('button',{type:'button',className:'dd-older',disabled:session.loadingOlder,onClick:older},t('older')),
+          ...rows.map((item,i)=>h(R.Fragment,{key:item.key},
+            (!i||item.time-rows[i-1].time>15*60*1000)&&h('time',{className:'dd-clock',dateTime:new Date(item.time).toISOString()},clockLabel(item.time)),
+            h(Bubble,{item,id:sessionId,actions:inputActions,related:item.tail?link.get(item.turn):null}))),
+          session.running&&!rows.at(-1)?.streaming&&!data.attention[sessionId]&&h('div',{className:'dd-typing',role:'status','aria-label':t('typing')},h('i'),h('i'),h('i')),
+          h(Pending,{id:sessionId,session,inbox}),
+          (session.openError||session.promptError)&&h('details',{className:'dd-failure',role:'alert'},
+            h('summary',null,t(session.openError?'offline':'pending')+' · '+t('detailError')),
+            session.openError?.message||session.promptError?.error?.message||t('offline')),
+          away&&h('button',{type:'button',className:'dd-latest',onClick:follow,title:t('latest'),'aria-label':t('latest')},glyph('down',22)))
       }
       function Thread({sessionId,useSession,renderFactorySlot,inputActions}) {
         const {data,edit,fail}=R.useContext(Surface)
@@ -243,7 +509,7 @@ window.__ModuleLoader__.load({
       }
       function Retained({id,SessionProvider,renderSlot}) {
         const [ref,setRef]=useState(null)
-        const [err,setErr]=useState('')
+        const [err,setErr]=useState(''),[attempt,retry]=useState(0)
         useEffect(()=>{
           let held
           try {
@@ -251,14 +517,16 @@ window.__ModuleLoader__.load({
             setRef(held)
           } catch(error) {setErr(error.message)}
           return ()=>held?.release()
-        },[id])
+        },[id,attempt])
         if(err || !SessionProvider)return h('div',{className:'dd-ui'},h('p',{role:'alert'},err||t('offline')),
-          btn('openNative',()=>ctx.get('uiWorkspace').openSession(id)))
+          btn('retry',()=>{setErr('');retry(x=>x+1)}))
         return ref ? h(SessionProvider,{session:ref},renderSlot(conversation,{})) : null
       }
+      let routeTo=''
       function Page({SessionProvider,renderSlot}) {
         const [data,set]=useState(null),[tab,show]=useState('board'),[filter,choose]=useState('')
-        const [visible,reveal]=useState(true),[compact,narrow]=useState(false),[worker,inspect]=useState(''),[selected,selectTask]=useState('')
+        const [visible,reveal]=useState(true),[compact,narrow]=useState(false),[worker,inspect]=useState(()=>routeTo),[selected,selectTask]=useState('')
+        const [file,setFile]=useState(null)
         const [editing,editPlan]=useState(''),[error,fail]=useState(''),[notice,tell]=useState(''),[busy,lock]=useState(false)
         const [timing,when]=useState('once'),[confirm,ask]=useState('')
         const previous=useRef('board'), refreshing=useRef(false), seq=useRef(0), revision=useRef(''), root=useRef(null), edit=useRef(null), mounted=useRef(false)
@@ -267,7 +535,10 @@ window.__ModuleLoader__.load({
           const n=++seq.current
           try {
             const next=await call({action:'list',revision:revision.current})
-            if (seq.current===n && !next.unchanged) {revision.current=next.revision;set(next)}
+            if (seq.current===n && !next.unchanged) {
+              revision.current=next.revision;set(next)
+              updateIdentity({name:next.name,main:next.main,tasks:next.tasks.map(x=>x.id),unread:next.tasks.filter(x=>x.unread).length,paused:next.paused})
+            }
           }catch(e){if(seq.current===n)fail(e.message)}
           finally{if(seq.current===n)refreshing.current=false}
         }
@@ -276,13 +547,15 @@ window.__ModuleLoader__.load({
             const {id}=await call({action:'open'})
             if(mounted.current){
               fail('')
-              set(current=>current||{main:id,name:'deepdeep',tasks:[],spaces:[],memories:[],plans:[],pending:[],workspaces:[],attention:{}})
+              updateIdentity({...identity,main:id})
+              set(current=>current||{main:id,name:identity.name,tasks:[],spaces:[],memories:[],plans:[],pending:[],workspaces:[],attention:{}})
               await refresh()
             }
           } catch(e){if(mounted.current)fail(e.message)}
         }
         useEffect(()=>{
           mounted.current=true
+          routeTo=''
           start()
           const timer=setInterval(()=>{if(!document.hidden&&!refreshing.current&&mounted.current&&edit.current)refresh()},2200)
           let wasCompact=false
@@ -303,6 +576,7 @@ window.__ModuleLoader__.load({
           show(key);reveal(true);tell('');ask('');fail('');editPlan('');when('once')
         }
         const detail=id=>{selectTask(id);jump('task');call({action:'read',id}).then(refresh).catch(e=>fail(e.message))}
+        const preview=(path,id)=>{setFile({path,id});jump('preview')}
         const open=id=>{inspect(id);if(compact)reveal(false)}
         const goMain=()=>{inspect('');if(compact)reveal(false)}
         const run=async(input,after)=>{
@@ -351,7 +625,7 @@ window.__ModuleLoader__.load({
         const copy=path=>btn('copy',async()=>{
           try{await navigator.clipboard.writeText(path);tell(t('copied'))}catch(e){fail(e.message)}
         })
-        const fileRow=path=>h('div',{key:path},pre(path),copy(path))
+        const fileRow=x=>path=>h('div',{key:path},pre(path),row(h(OpenFile,{path,task:x}),copy(path)))
         const reference=x=>{
           const space=x.space?spaces.find(s=>s.id===x.space):x
           const project=workspaces.find(w=>w.id===(x.workspace??space?.workspace))?.title
@@ -369,7 +643,7 @@ window.__ModuleLoader__.load({
             h('article',null,row(grow(sub(spaceName(x.space))),h('span',{className:'dd-tag'},t(statusOf(data,x)))),
               h('h2',null,x.title),pre(x.summary||x.progress||x.instruction),
               row(x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>open(x.id),blocked),btn('followTask',()=>insert(reference(x)))),
-              ...x.files.map(fileRow),row(
+              ...x.files.map(fileRow(x)),row(
                 x.status==='running'&&btn('pause',()=>run({action:'pause',id:x.id})),
                 x.status==='review'&&!x.reviewOf&&btn(checking?'reviewing':'verify',()=>run({action:'verify',id:x.id},r=>detail(r.id)),false,paused||busy||checking),
                 x.status==='review'&&btn('accept',()=>run({action:'accept',id:x.id}),true,checking||busy),
@@ -409,6 +683,7 @@ window.__ModuleLoader__.load({
                   !group.length&&sub(s.brief||s.goal),
                   group.length>Math.max(1,Math.min(4,current.length))&&btn('moreTasks',()=>{choose(s.id);jump('spaces')}))
               }))
+          if(tab==='preview'&&file)return h(FilePreview,{file,key:file.id+file.path,copy,fail})
           if(tab==='new')return spaceForm()
           if(tab==='spaces'){
             const s=spaces.find(x=>x.id===filter)
@@ -453,12 +728,12 @@ window.__ModuleLoader__.load({
                 p.status==='paused'&&btn('start',()=>run({action:'startPlan',id:p.id}),false,paused),remove('delete','deletePlan',p.id)))))
           if(tab==='files'){
             const items=byTime.filter(x=>x.files.length)
-            return items.length?items.map(x=>h('article',{key:x.id},sub(spaceName(x.space)),taskLink(x),...x.files.map(fileRow))):empty()
+            return items.length?items.map(x=>h('article',{key:x.id},sub(spaceName(x.space)),taskLink(x),...x.files.map(fileRow(x)))):empty()
           }
         }
         const active=tasks.find(x=>x.id===worker && x.status!=='cancelled')
         const back=()=>{
-          const target=tab==='edit'?'spaces':tab==='task'?previous.current:
+          const target=tab==='edit'?'spaces':tab==='preview'?(selected===file?.id?'task':previous.current):tab==='task'?previous.current:
             ['profile','memories','plans','files'].includes(tab)?(previous.current==='activity'?'activity':'menu'):'board'
           jump(target)
         }
@@ -475,46 +750,84 @@ window.__ModuleLoader__.load({
             tab!=='menu'&&iconBtn('more','menu',()=>jump('menu')),iconBtn(compact?'close':'panel','hide',()=>reveal(false))),
           compact&&visible&&feedback,
           h('div',{className:'dd-scroll',key:tab+selected},content()))
-        return h(Surface.Provider,{value:{data,detail,jump,edit,fail}},frame(
+        return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview}},frame(
           h('div',{className:'dd-center'},
             h('div',{className:'dd-ui'},
-              h('header',{className:'dd-bar'},
-                active?btn('main',goMain):
-                  h('button',{type:'button',className:'dd-person',onClick:()=>jump('activity'),title:t('activity')},
-                    h(Avatar,{}),data.name,count(unread)),
-                grow(active&&h('span',{className:'dd-crumb'},active.title)),
-                active&&btn('task',()=>detail(worker)),
-                !visible&&needs.length>0&&btn('needs',()=>jump('activity')),
-                !visible&&iconBtn('more','menu',()=>jump('menu')),
-                !visible&&iconBtn('panel','expand',()=>{reveal(true)})),
+              active?h('header',{className:'dd-bar'},btn('main',goMain),
+                grow(h('span',{className:'dd-crumb'},active.title)),btn('task',()=>detail(worker))):
+                h('header',{className:'dd-top'},h(AvatarName,{data,jump,run,busy}),
+                  h('div',{className:'dd-controls'},
+                    !visible&&needs.length>0&&h('button',{type:'button',onClick:()=>jump('activity'),title:t('needs')},needs.length),
+                    !visible&&iconBtn('more','menu',()=>jump('menu')),
+                    !visible&&iconBtn('panel','expand',()=>reveal(true)))),
               !(compact&&visible)&&feedback),
-            h('div',{className:'dd-native',hidden:!!active},thread(data.main)),
+            h('div',{className:'dd-native','data-main':true,hidden:!!active},thread(data.main)),
             active&&h('div',{className:'dd-native'},thread(active.id))),
           panel))
       }
-      function Dock({sessionId}) {
-        const embedded=!!R.useContext(Surface)
-        const [label,setLabel] = useState('')
+      const identityListeners=new Set()
+      let identity={name:'deepdeep',tasks:[],unread:0}
+      function updateIdentity(value) {
+        if(JSON.stringify(identity)===JSON.stringify(value))return
+        identity=value
+        for(const listener of identityListeners)listener()
+      }
+      const subscribeIdentity=fn=>{identityListeners.add(fn);return ()=>identityListeners.delete(fn)}
+      const useIdentity=()=>R.useSyncExternalStore(subscribeIdentity,()=>identity)
+      function Launcher({children,wide,usePanelInfo}) {
+        const profile=useIdentity()
+        const active=usePanelInfo(info=>info.activePanelId===NS)
         useEffect(()=>{
-          if(embedded)return
-          let live = true
-          let timer
-          setLabel('')
-          const check = () => call({action:'identify',id:sessionId}).then(r=>{
-            if(live)setLabel(r.name)
-          }).catch(()=>{ if (live) timer=setTimeout(check,2000) })
-          check()
+          let live=true,timer
+          async function sync(){
+            try{
+              if(!document.hidden){
+                const next=await call({action:'identity'})
+                if(live)updateIdentity(next)
+              }
+            }catch{}finally{if(live)timer=setTimeout(sync,active?8000:4500)}
+          }
+          sync()
           return ()=>{live=false;clearTimeout(timer)}
-        },[sessionId,embedded])
-        if (embedded||!label) return null
-        return h('button',{className:'dd-link',style:{display:'flex',gap:6,alignItems:'center',background:'transparent',color:'inherit',border:0,cursor:'pointer'},
-          onClick:()=>ctx.get('layout').selectPanel(NS)},h(Icon,{size:16}),label+' · '+t('board'))
+        },[active])
+        // Earlier releases created regular sessions. Hide their rows without archiving the user's history.
+        const sessions=ctx.get('sessions')
+        const legacy=[profile.main,...profile.tasks].filter(id=>
+          /^[0-9a-f-]{36}$/i.test(id)&&sessions.list.getSnapshot().byId[id]?.origin!=='side')
+        return h('div',{className:'dd-launcher','data-wide':!!wide},children,
+          h('style',null,`
+          .dd-launcher{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;width:100%}
+          .dd-launcher [data-slot-children="sidebar.session.action"]{display:flex;width:100%}
+          .dd-launch{font:inherit;display:flex;align-items:center;gap:9px;border:0;background:transparent;color:inherit;cursor:pointer;padding:7px 10px;min-height:34px;border-radius:9px;text-align:start;width:100%}
+          .dd-launch:is(:hover,[aria-current=true]){background:color-mix(in srgb,currentColor 8%,transparent)}
+          .dd-launch>span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+          .dd-launch img{flex:none}
+          .dd-launcher[data-wide=false] .dd-launch{padding:5px;justify-content:center}
+          .dd-launch .dd-badge{font-size:11px;padding:0 5px;border-radius:12px;color:var(--dsw-alias-bg-base);background:var(--dsw-alias-label-primary)}
+          `+(legacy.length?legacy.map(id=>'[data-row-key="session:'+id+'"]').join(',')+'{display:none!important}':'')),
+          h('button',{type:'button',className:'dd-launch',title:profile.name+' · '+t('title'),'aria-label':profile.name+' · '+t('title'),
+            'aria-current':active,onClick:()=>ctx.get('layout').selectPanel(NS)},
+            h(Avatar,{size:23}),wide&&h('span',null,profile.name),wide&&profile.unread>0&&h('span',{className:'dd-badge'},profile.unread)))
+      }
+      // Hand old workspace/search links back to the assistant without reading unrelated conversations.
+      function Dock({sessionId,usePanelInfo}) {
+        const embedded=!!R.useContext(Surface)
+        const profile=useIdentity()
+        const native=usePanelInfo(info=>info.activePanelId===null)
+        const known=profile.main===sessionId||profile.tasks.includes(sessionId)
+        useEffect(()=>{
+          if(!known||embedded||!native)return
+          routeTo=sessionId===profile.main?'':sessionId
+          ctx.get('layout').selectPanel(NS)
+        },[native,known,embedded,sessionId,profile.main])
+        return null
       }
       const slot = (name,options,component) => ctx.slots.inject(name,()=>ctx.slots.register({name,locale:NS,...options},component))
       slot('main',{key:NS,children:{[conversation]:{kind:'single',scope:'session'}}},Page)
       slot(conversation,{},Thread)
-      slot('conversation.chat.turnTail',{id:NS,order:20},ReportTail)
-      slot('sidebar.panellist',{id:NS,order:21,label:()=> 'deepdeep · '+t('title')},Icon)
+      slot('sidebar.session.action',{id:NS,order:21},Launcher)
+      slot('conversation.input.placeholder',{priority:50,select:({sessionId})=>
+        identity.main===sessionId||identity.tasks.includes(sessionId)?{}:null},()=>t('message'))
       slot('conversation.composer.dock',{id:NS,order:7},Dock)
     }}
   }

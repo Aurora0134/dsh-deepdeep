@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { createAssistant, initialState } from './host/assistant.js'
 
 export const name = 'dsh-deepdeep'
-export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt']
+export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt', 'agentPresets', 'agentDefaultModel']
 
 // Resolve only packages shipped by the active Harness installation.
 function runtime(specifier) {
@@ -97,7 +97,24 @@ export async function apply(ctx) {
     },
     workspaces: () => ctx.workspaceRegistry.list().map(w => ({ id: w.id, title: w.title || w.path })),
     async create(sessionId, workspaceId, title) {
-      await api.create({ sessionId, agentPreset: 'standard', ...(workspaceId ? { workspaceId } : {}) })
+      // Independent side sessions stay out of the ordinary workspace list.
+      const { installModelSelection } = runtime('@deepseek-ai/dsh-agent')
+      const defaults=ctx.agentDefaultModel
+      const preset=(await ctx.agentPresets.resolve('standard')).id
+      const cwd=workspaceId ? ctx.workspaceRegistry.get(workspaceId)?.path : process.cwd()
+      if(!cwd)throw Error('Workspace not found')
+      await ctx.agents.create({
+        sessionId, meta:{cwd,origin:'side',agentPreset:preset},
+        agentOptions:{
+          get provider(){return defaults.currentSelection().provider},
+          get model(){return defaults.currentSelection().model},
+          get reasoningEffort(){return defaults.currentSelection().reasoningEffort}
+        },
+        async setup(context){
+          installModelSelection(context)
+          await ctx.agentPresets.mount(context,preset)
+        }
+      })
       await rename(sessionId, title)
     },
     turn(id) { return ctx.agents.get(id)?.session.snapshotEvents().findLast(e=>e.type==='turn/start')?.data.turn },
