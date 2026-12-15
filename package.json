@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepdeep",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A persistent personal assistant for DeepSeek Harness with delegated sessions, follow-ups and project memory.",
   "type": "module",
   "engines": {
@@ -20,7 +20,8 @@
     "locale/*.json",
     "cordis.patch.yml",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "dsh": {
     "bundle": {
