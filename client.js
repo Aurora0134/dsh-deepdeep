@@ -28,7 +28,13 @@ window.__ModuleLoader__.load({
         reviewOf:"复核", create:"添加", note:"需要记住什么？", forget:"忘记", delete:"删除", confirm:"确认操作", back:"返回",
         pending:"消息暂未送达", retry:"重试", when:"执行时间", daily:"每天", once:"单次", scheduleHint:"以本机时区设置。定时投递需要 DSH 在运行。",
         planTitle:"跟进名称", follow:"到时要做什么？", active:"进行中", ended:"已结束", missing:"已移除", start:"恢复", loading:"正在读取…",
-        unavailable:"无法连接助理服务", edit:"编辑", saved:"已保存",
+        unavailable:"无法连接助理服务", edit:"编辑", saved:"已保存", models:"模型", assistantModel:"助理模型",
+        assistantModelHint:"助理用这个模型和你对话、安排任务、跟踪进度。", taskModel:"任务模型",
+        taskModelHint:"助理分派的新任务默认用这个模型执行。", effort:"推理强度", assistantEffortHint:"助理处理问题时的推理强度。",
+        taskEffortHint:"新任务默认使用的推理强度。", followDefault:"跟随默认", followDefaultHint:"使用 DSH 的默认模型和推理强度。",
+        assistantModelUnavailable:"这个模型已不可用，请重新选择。", taskModelUnavailable:"这个模型已不可用，新任务会改用默认模型。请重新选择。",
+        effortUnavailable:"此模型不支持调整推理强度", savingModel:"保存中…", assistantSaveFailed:"助理模型保存失败：{message}",
+        taskSaveFailed:"任务模型保存失败：{message}", noModels:"没有可用模型，请先在 DSH 设置中配置模型。",
         reminder:"忘记后不再注入新上下文。已保存的聊天记录会保留。", scope:"适用范围", needs:"需要关注",
         copy:"复制路径", copied:"已复制", next:"下次执行", working:"处理中…",
         owner:"跟进只覆盖此处创建的计划。暂停跟进不会中断正在执行的任务。", board:"工作台", inbox:"等你决定", new:"添加事项", compose:"交给我", starter1:"整理手头工作",
@@ -64,6 +70,17 @@ window.__ModuleLoader__.load({
         once:"Once", scheduleHint:"Uses your local time zone. Harness must be running for scheduled delivery.",
         planTitle:"Follow-up name", follow:"What should happen?", active:"Active", ended:"Ended", missing:"Removed",
         start:"Resume", loading:"Loading…", unavailable:"Assistant service unavailable", edit:"Edit", saved:"Saved",
+        models:"Models", assistantModel:"Assistant model",
+        assistantModelHint:"The assistant uses this model to talk with you, assign work, and track progress.",
+        taskModel:"Task model", taskModelHint:"New tasks assigned by the assistant use this model by default.",
+        effort:"Reasoning effort", assistantEffortHint:"Reasoning effort the assistant uses for its work.",
+        taskEffortHint:"Default reasoning effort for new tasks.", followDefault:"Follow default",
+        followDefaultHint:"Use DSH’s default model and reasoning effort.",
+        assistantModelUnavailable:"This model is no longer available. Choose another model.",
+        taskModelUnavailable:"This model is no longer available. New tasks will use the default model. Choose another model.",
+        effortUnavailable:"This model does not support reasoning effort selection.", savingModel:"Saving…",
+        assistantSaveFailed:"Assistant model could not be saved: {message}", taskSaveFailed:"Task model could not be saved: {message}",
+        noModels:"No models are available. Configure a model in DSH settings first.",
         reminder:"Forgetting removes future context. Existing chat messages remain.", scope:"Applies to",
         needs:"Needs attention", copy:"Copy path", copied:"Copied",
         next:"Next run", working:"Working…",
@@ -156,7 +173,7 @@ window.__ModuleLoader__.load({
     .dd-rename input{max-width:155px;padding:5px 9px}
     .dd-contact .dd-rename button{flex:none}
     .dd-native [data-slot='conversation.input.left'],.dd-native [data-slot='conversation.input.plan'],.dd-native [data-slot='conversation.input.activity'],.dd-native [data-composer-dock],
-    .dd-native[data-main=true] [data-slot='conversation.input.permission']{display:none!important}
+    .dd-native[data-main=true] [data-slot='conversation.input.permission'],.dd-native[data-main=true] [data-slot='conversation.input.model']{display:none!important}
     .dd-feed{flex:1 0 auto;display:flex;flex-direction:column;width:min(860px,93%);margin:0 auto;gap:9px;padding:8px 0 16px;min-width:0;overflow-anchor:none;color:var(--ink)}
     .dd-feed .dd-welcome{width:100%;padding-top:12px}
     .dd-clock,.dd-older,.dd-failure{align-self:center;margin:12px 0 6px;color:var(--muted);font-size:12px;line-height:1.6}
@@ -548,6 +565,92 @@ window.__ModuleLoader__.load({
           btn('retry',()=>{setErr('');retry(x=>x+1)}))
         return ref ? h(SessionProvider,{session:ref},renderSlot(conversation,{})) : null
       }
+      function Models(){
+        const [view,setView]=useState(null),[err,setErr]=useState(''),[busy,setBusy]=useState(''),[saved,setSaved]=useState('')
+        const live=useRef(true)
+        async function load(){
+          setErr('')
+          try{
+            const next=await call({action:'models'})
+            if(live.current)setView(next)
+          }catch(e){if(live.current)setErr(e.message)}
+        }
+        useEffect(()=>{live.current=true;load();return()=>{live.current=false}},[])
+        const groups=view?.catalog.groups||[], failures=view?.catalog.failures||[]
+        const total=groups.reduce((n,group)=>n+(group.models?.length||0),0)
+        const find=selection=>{
+          if(!selection)return null
+          for(const group of groups){
+            if(group.id!==selection.provider)continue
+            const model=(group.models||[]).find(x=>x.id===selection.model)
+            if(model)return {group,model}
+          }
+          return null
+        }
+        const keyOf=selection=>selection?JSON.stringify([selection.provider,selection.model]):''
+        async function save(role,selection){
+          if(busy)return
+          setBusy(role);setErr('');setSaved('')
+          try{
+            const next=await call({action:'setModel',role,selection})
+            if(live.current){setView(next);setSaved(role)}
+          }catch(e){
+            if(live.current)setErr(t(role==='assistant'?'assistantSaveFailed':'taskSaveFailed').replace('{message}',e.message))
+          }finally{if(live.current)setBusy('')}
+        }
+        const choose=(role,raw)=>{
+          if(!raw){if(role==='task')save(role,null);return}
+          let provider,model
+          try{[provider,model]=JSON.parse(raw)}catch{return}
+          const found=find({provider,model})
+          if(!found)return
+          const efforts=found.model.reasoning?.efforts||[]
+          const effort=found.model.reasoning?.defaultEffort||efforts[0]?.id
+          save(role,{provider,model,...(effort===undefined?{}:{reasoningEffort:effort})})
+        }
+        const changeEffort=(role,selection,effort)=>save(role,{...selection,reasoningEffort:effort})
+        const options=selection=>[
+          selection&&!find(selection)&&h('option',{key:'saved',value:keyOf(selection)},selection.provider+' · '+selection.model),
+          ...groups.map(group=>h('optgroup',{key:group.id,label:group.name},
+            ...(group.models||[]).map(model=>h('option',{key:model.id,value:keyOf({provider:group.id,model:model.id})},model.name))))
+        ]
+        const status=role=>busy===role?sub(t('savingModel')):saved===role?sub(t('saved')):null
+        const effortField=(role,selection,found,hint)=>{
+          const efforts=found.model.reasoning?.efforts||[]
+          if(!efforts.length)return sub(t('effortUnavailable'))
+          const value=efforts.some(x=>x.id===selection.reasoningEffort)?selection.reasoningEffort
+            :efforts.some(x=>x.id===found.model.reasoning?.defaultEffort)?found.model.reasoning.defaultEffort:efforts[0].id
+          return h(R.Fragment,null,
+            h('label',null,t('effort'),h('select',{name:role+'Effort','aria-label':t('effort'),value,disabled:!!busy,
+              onChange:e=>changeEffort(role,selection,e.target.value)},...efforts.map(x=>h('option',{key:x.id,value:x.id},x.name)))),
+            sub(t(hint)))
+        }
+        const alert=text=>h('div',{className:'dd-info',role:'alert'},text)
+        if(!view)return err?h('section',null,alert(err),btn('retry',load)):sub(t('loading'))
+        const assistant=view.current.assistant||view.policy.assistant||view.catalog.default
+        const task=view.policy.task, assistantFound=find(assistant), taskFound=find(task)
+        return h('section',{className:'dd-model'},
+          err&&alert(err),
+          total===0?h(R.Fragment,null,h('div',{className:'dd-info'},t('noModels')),...failures.map(f=>sub(f.name+' · '+f.message)),btn('retry',load)):
+            h(R.Fragment,null,
+              h('article',null,
+                h('div',{className:'dd-row'},h('h3',{className:'dd-grow'},t('assistantModel')),status('assistant')),
+                h('select',{name:'assistantModel','aria-label':t('assistantModel'),value:keyOf(assistant),disabled:!!busy,
+                  onChange:e=>choose('assistant',e.target.value)},...options(assistant)),
+                sub(t('assistantModelHint')),
+                !view.availability.assistant&&alert(t('assistantModelUnavailable')),
+                view.availability.assistant&&assistantFound&&effortField('assistant',assistant,assistantFound,'assistantEffortHint')),
+              h('article',null,
+                h('div',{className:'dd-row'},h('h3',{className:'dd-grow'},t('taskModel')),status('task')),
+                h('select',{name:'taskModel','aria-label':t('taskModel'),value:task?keyOf(task):'',disabled:!!busy,
+                  onChange:e=>choose('task',e.target.value)},
+                  h('option',{value:''},t('followDefault')),...options(task)),
+                sub(t('taskModelHint')),
+                !task&&sub(t('followDefaultHint')),
+                task&&!view.availability.task&&alert(t('taskModelUnavailable')),
+                task&&view.availability.task&&taskFound&&effortField('task',task,taskFound,'taskEffortHint'))),
+          failures.length>0&&total>0&&h('article',null,...failures.map(f=>sub(f.name+' · '+f.message)),btn('retry',load)))
+      }
       let routeTo=''
       function Page({SessionProvider,renderSlot}) {
         const [data,set]=useState(null),[tab,show]=useState('board'),[filter,choose]=useState('')
@@ -709,6 +812,7 @@ window.__ModuleLoader__.load({
                   !group.length&&sub(s.brief||s.goal),
                   group.length>Math.max(1,Math.min(4,current.length))&&btn('moreTasks',()=>{choose(s.id);jump('spaces')}))
               }))
+          if(tab==='models')return h(Models)
           if(tab==='preview'&&file)return h(FilePreview,{file,key:file.id+file.path,copy,fail})
           if(tab==='new')return spaceForm()
           if(tab==='spaces'){
@@ -729,7 +833,7 @@ window.__ModuleLoader__.load({
             section('needs',needs),section('running',byTime.filter(x=>statusOf(data,x)==='running')),
             section('history',byTime.filter(x=>['accepted','cancelled','paused'].includes(x.status))),
             !byTime.length&&empty(t('nothing')))
-          if(tab==='menu')return h('section',null,navigate('activity',unread),navigate('plans'),navigate('files'),
+          if(tab==='menu')return h('section',null,navigate('activity',unread),navigate('models'),navigate('plans'),navigate('files'),
             navigate('memories',suggestions.length),navigate('profile'),h('article',null,sub(t('owner')),
               btn(paused?'resumeAll':'pauseAll',()=>run({action:paused?'resumeAll':'pauseAll'}),false,busy)))
           if(tab==='profile')return h('section',null,
@@ -760,7 +864,7 @@ window.__ModuleLoader__.load({
         const active=tasks.find(x=>x.id===worker && x.status!=='cancelled')
         const back=()=>{
           const target=tab==='edit'?'spaces':tab==='preview'?(selected===file?.id?'task':previous.current):tab==='task'?previous.current:
-            ['profile','memories','plans','files'].includes(tab)?(previous.current==='activity'?'activity':'menu'):'board'
+            ['profile','memories','plans','files','models'].includes(tab)?(previous.current==='activity'?'activity':'menu'):'board'
           jump(target)
         }
         const thread=id=>h(Retained,{id,key:id,SessionProvider,renderSlot})

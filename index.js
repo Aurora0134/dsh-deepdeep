@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { createAssistant, initialState } from './host/assistant.js'
 
 export const name = 'dsh-deepdeep'
-export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt', 'agentPresets', 'agentDefaultModel']
+export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt', 'agentPresets', 'agentDefaultModel', 'modelController']
 
 // Resolve only packages shipped by the active Harness installation.
 function runtime(specifier) {
@@ -46,7 +46,7 @@ function tool(app, id, worker) {
       const input = args.action === 'deliver' && cwd && args.text?.trim() ? {...args,text:resolve(cwd,args.text.trim())} : args
       const value = await app.run(input, id)
       if (args.action !== 'list') return value
-      const { tasks, spaces, memories, ...rest } = value
+      const { tasks, spaces, memories, models, ...rest } = value
       return { ...rest, spaces: spaces.slice(-40), memories: memories.slice(-60),
         tasks: (args.id ? tasks.filter(t => t.id === args.id) : tasks.slice(-30)).map(t =>
           args.id ? t : { id: t.id, title: t.title, space: t.space, status: t.status, reviewOf:t.reviewOf, progress:t.progress, summary: t.summary.slice(0, 350) }) }
@@ -59,8 +59,12 @@ export async function apply(ctx) {
   const { defineDomain } = runtime('@deepseek-ai/dsh-storage-domain')
   const { Service } = runtime('@deepseek-ai/cordis')
   const { principalOf } = runtime('@deepseek-ai/dsh-typert-protocol')
+  const modelSelectionSchema = z.object({
+    provider: z.string().min(1), model: z.string().min(1), reasoningEffort: z.string().min(1).optional()
+  })
   const schema = z.object({
     name: z.string(), style: z.string(), manualReview: z.boolean().optional(), main: z.string().nullable(), paused: z.boolean(),
+    models: z.object({ assistant: modelSelectionSchema.nullable(), task: modelSelectionSchema.nullable() }).optional(),
     spaces: z.array(z.json()), tasks: z.array(z.json()), memories: z.array(z.json()),
     plans: z.array(z.json()), outbox: z.array(z.json())
   })
@@ -70,6 +74,77 @@ export async function apply(ctx) {
   const api = ctx.sessionController
   const bound = new Map()
   const warn = error => ctx.logger.warn('deepdeep: ' + error.message)
+  const copyModel = selection => selection && ({ provider: selection.provider, model: selection.model,
+    ...(selection.reasoningEffort === undefined ? {} : { reasoningEffort: selection.reasoningEffort }) })
+  const effortsOf = model => model?.reasoning?.efforts || []
+  const normalizedModel = (model, selection) => {
+    const efforts = effortsOf(model)
+    const effort = [selection.reasoningEffort, model.reasoning?.defaultEffort, efforts[0]?.id]
+      .find(id => id !== undefined && efforts.some(x => x.id === id))
+    return { provider: selection.provider, model: selection.model,
+      ...(effort === undefined ? {} : { reasoningEffort: effort }) }
+  }
+  const findModel = (catalog, selection) => {
+    if (!selection) return null
+    for (const group of catalog.groups || []) {
+      if (group.id !== selection.provider) continue
+      const model = (group.models || []).find(x => x.id === selection.model)
+      if (model) return { group, model }
+    }
+    return null
+  }
+  // A provider whose catalog failed is unknown, not proven stale. Keep its saved route.
+  const providerUnknown = (catalog, provider) => (catalog.failures || []).some(x => x.id === provider)
+    && !(catalog.groups || []).some(x => x.id === provider)
+  const fallbackModel = catalog => {
+    const groups = catalog.groups || []
+    const group = groups.find(x => x.id === catalog.default?.provider)
+    const preferred = group?.models?.find(x => x.id === catalog.default?.model)
+    const chosen = preferred ? group : groups.find(x => x.models?.length)
+    const model = preferred || chosen?.models?.[0]
+    return model ? normalizedModel(model, { provider: chosen.id, model: model.id }) : null
+  }
+  async function modelForCreate(role, policy) {
+    const requested = role === 'main' ? policy?.assistant : policy?.task
+    if (!requested) return copyModel(ctx.agentDefaultModel.currentSelection())
+    let catalog
+    try { catalog = await ctx.modelController.catalog() }
+    catch (error) { warn(error); return copyModel(requested) }
+    const found = findModel(catalog, requested)
+    if (found?.model) return normalizedModel(found.model, requested)
+    if (providerUnknown(catalog, requested.provider)) return copyModel(requested)
+    return fallbackModel(catalog) || copyModel(requested)
+  }
+  async function modelView(policy, main) {
+    const catalog = await ctx.modelController.catalog()
+    const agent = main ? ctx.agents.get(main) : undefined
+    const assistant = copyModel(agent?.model?.current?.() || policy?.assistant || catalog.default)
+    const task = copyModel(policy?.task)
+    const available = selection => !selection || !!findModel(catalog, selection)?.model
+      || providerUnknown(catalog, selection.provider)
+    return {
+      policy: { assistant: copyModel(policy?.assistant), task },
+      current: { assistant },
+      availability: { assistant: available(assistant), task: available(task) },
+      catalog: { default: copyModel(catalog.default), groups: catalog.groups || [], failures: catalog.failures || [] }
+    }
+  }
+  async function storeModel(role, selection, main) {
+    if (role === 'task' && selection === null) return null
+    if (!selection || typeof selection !== 'object') throw new Error('Select a model first')
+    const catalog = await ctx.modelController.catalog()
+    const found = findModel(catalog, selection)
+    if (!found?.model) throw new Error('This model is no longer available')
+    const next = normalizedModel(found.model, selection)
+    if (role === 'assistant' && main) {
+      const result = await api.resolveAgent(main)
+      if ('error' in result) throw result.error
+      bind(main)
+      // Session-scoped selection. Never overwrite the process-wide DSH default.
+      result.agent.model.select(next)
+    }
+    return next
+  }
   const history = async id => (await ctx.sessionQuery.readSession(id)).events
   const rename = (sessionId, title) => api.rename({ sessionId, title })
   function bind(id) {
@@ -85,6 +160,8 @@ export async function apply(ctx) {
   }
   const app = createAssistant({
     save: next => domain.global.set(next), bind, history, warn, rename,
+    models: ({ policy, main }) => modelView(policy, main),
+    setModel: (role, selection, main) => storeModel(role, selection, main),
     async resolve(id) {
       const result = await api.resolveAgent(id)
       if ('error' in result) throw result.error
@@ -96,19 +173,19 @@ export async function apply(ctx) {
       return status.pendingInput[0] || null
     },
     workspaces: () => ctx.workspaceRegistry.list().map(w => ({ id: w.id, title: w.title || w.path })),
-    async create(sessionId, workspaceId, title) {
+    async create(sessionId, workspaceId, title, role, policy) {
       // Independent side sessions stay out of the ordinary workspace list.
       const { installModelSelection } = runtime('@deepseek-ai/dsh-agent')
-      const defaults=ctx.agentDefaultModel
+      const selected = await modelForCreate(role, policy) || ctx.agentDefaultModel.currentSelection()
       const preset=(await ctx.agentPresets.resolve('standard')).id
       const cwd=workspaceId ? ctx.workspaceRegistry.get(workspaceId)?.path : process.cwd()
       if(!cwd)throw Error('Workspace not found')
       await ctx.agents.create({
         sessionId, meta:{cwd,origin:'side',agentPreset:preset},
         agentOptions:{
-          get provider(){return defaults.currentSelection().provider},
-          get model(){return defaults.currentSelection().model},
-          get reasoningEffort(){return defaults.currentSelection().reasoningEffort}
+          get provider(){return selected.provider},
+          get model(){return selected.model},
+          get reasoningEffort(){return selected.reasoningEffort}
         },
         async setup(context){
           installModelSelection(context)

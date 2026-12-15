@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
 export function initialState() {
-  return { name: 'deepdeep', style: '', manualReview: false, main: null, paused: false, spaces: [], tasks: [], memories: [], plans: [], outbox: [] }
+  return { name: 'deepdeep', style: '', manualReview: false, main: null, paused: false,
+    models: { assistant: null, task: null }, spaces: [], tasks: [], memories: [], plans: [], outbox: [] }
 }
 
 function clean(value, limit = 240) {
@@ -28,7 +29,7 @@ const summaryOf = events => {
 }
 
 export function createAssistant(io, saved = initialState()) {
-  let state = saved
+  let state = { ...saved, models: saved.models || { assistant: null, task: null } }
   let revision = randomUUID()
   let chain = Promise.resolve()
   let closed = false
@@ -47,6 +48,7 @@ export function createAssistant(io, saved = initialState()) {
     state = next
     revision = randomUUID()
   }
+  const modelsOf = value => value.models || { assistant: null, task: null }
   function scope(id) {
     return id && state.main === id ? 'main' : state.tasks.some(t => t.id === id) ? 'worker' : null
   }
@@ -68,7 +70,7 @@ export function createAssistant(io, saved = initialState()) {
   async function main() {
     if (state.main) return state.main
     const id = randomUUID()
-    await io.create(id, undefined, state.name)
+    await io.create(id, undefined, state.name, 'main', modelsOf(state))
     await commit(s => { s.main = id })
     io.bind(id)
     return id
@@ -109,7 +111,7 @@ export function createAssistant(io, saved = initialState()) {
     if (state.paused) throw new Error('Paused')
     const root = await main()
     const id = randomUUID()
-    await io.create(id, space.workspace || undefined, title)
+    await io.create(id, space.workspace || undefined, title, 'worker', modelsOf(state))
     await commit(s => {
       const task = { id, space: space.id, title, instruction, reviewOf: reviewOf || '', status: 'running',
         history: [], seq: -1, summary: '', files: [], created: now() }
@@ -166,6 +168,17 @@ export function createAssistant(io, saved = initialState()) {
   async function act(a, caller) {
     const role = caller === undefined ? 'owner' : scope(caller)
     if (!role || (role === 'worker' && !['deliver', 'question', 'progress'].includes(a.action))) throw new Error('Outside assistant scope')
+    if (a.action === 'models') {
+      if (role !== 'owner') throw new Error('Only the user can inspect model settings')
+      return io.models({ policy: modelsOf(state), main: state.main })
+    }
+    if (a.action === 'setModel') {
+      if (role !== 'owner') throw new Error('Only the user can change model settings')
+      if (!['assistant', 'task'].includes(a.role)) throw new Error('Unknown model role')
+      const selection = await io.setModel(a.role, a.selection ?? null, state.main)
+      await commit(s => { s.models = { ...modelsOf(s), [a.role]: selection } })
+      return io.models({ policy: modelsOf(state), main: state.main })
+    }
     if (role === 'owner' && a.action === 'identity') return {
       name:state.name, main:state.main, tasks:state.tasks.map(x=>x.id),
       unread:state.tasks.filter(x=>x.unread).length, paused:state.paused
