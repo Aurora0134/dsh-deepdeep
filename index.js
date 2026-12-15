@@ -71,6 +71,8 @@ export async function apply(ctx) {
   const domain = await ctx.storageDomain.open(defineDomain({
     name: 'deepdeep', version: 1, global: { schema, initial: initialState() }, tables: {}
   }))
+  // The storage facility leaves domain lifetime to its caller.
+  ctx.on('dispose', () => domain.close())
   const api = ctx.sessionController
   const bound = new Map()
   const warn = error => ctx.logger.warn('deepdeep: ' + error.message)
