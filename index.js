@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { createAssistant, initialState } from './host/assistant.js'
+import { installReplies } from './host/replies.js'
+import { coordinator } from './host/coordinator.js'
 
 export const name = 'dsh-deepdeep'
 export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt', 'agentPresets', 'agentDefaultModel', 'modelController']
@@ -14,6 +16,18 @@ function runtime(specifier) {
     catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error }
   }
   return createRequire(import.meta.url)(specifier)
+}
+
+// restrict() only masks inherited registrations. Filter the final lookup as well,
+// including tools offered directly on an agent after creation or preset changes.
+function coordinatorTools() {
+  const allowed = new Set(['ask_user_question', 'deepdeep', 'send_to_user'])
+  let root
+  return {
+    include(view) { root = view; return () => { root = undefined } },
+    get(name, scope) { return allowed.has(name) ? root?.get(name, scope) : undefined },
+    getAll(scope) { return (root?.getAll(scope) || []).filter(t => allowed.has(t.name)) }
+  }
 }
 
 function tool(app, id, worker) {
@@ -64,6 +78,7 @@ export async function apply(ctx) {
   })
   const schema = z.object({
     name: z.string(), style: z.string(), manualReview: z.boolean().optional(), main: z.string().nullable(), paused: z.boolean(),
+    legacyThrough: z.number().int().nonnegative().optional(),
     models: z.object({ assistant: modelSelectionSchema.nullable(), task: modelSelectionSchema.nullable() }).optional(),
     spaces: z.array(z.json()), tasks: z.array(z.json()), memories: z.array(z.json()),
     plans: z.array(z.json()), outbox: z.array(z.json())
@@ -158,7 +173,21 @@ export async function apply(ctx) {
     const restore = agent.ctx.tools.restrict(role === 'main'
       ? {allow:['ask_user_question']}
       : {deny:['schedule_create','schedule_edit']})
-    bound.set(agent, () => { unregister(); restore() })
+    const replies = role === 'main' ? installReplies(ctx, agent, runtime('@deepseek-ai/dsh-tools'), runtime('@deepseek-ai/dsh-llm')) : null
+    const filter = role === 'main' ? agent.ctx.tools.setHosts(coordinatorTools()) : null
+    const prompt = agent.ctx.systemPrompt
+    const sections = role === 'main' ? [
+      prompt.section({ name: 'deployment:persona-prefix', order: prompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
+        interpolate: false, text: coordinator }),
+      prompt.section({ name: 'computer-use:dsh-cua', order: prompt.getSectionOrder('TOOL_COMPUTER_USE'), text: '' })
+    ] : []
+    bound.set(agent, () => {
+      for (const dispose of sections) dispose()
+      filter?.()
+      replies?.()
+      unregister()
+      restore()
+    })
   }
   const app = createAssistant({
     save: next => domain.global.set(next), bind, history, warn, rename,

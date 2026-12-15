@@ -110,6 +110,7 @@ window.__ModuleLoader__.load({
     .dd-panel{box-sizing:border-box;display:flex;flex-direction:column;position:absolute;inset:0 0 0 auto;width:var(--dd-panel-w);height:100%;border-inline-start:1px solid var(--line);background:var(--paper);min-width:0;min-height:0;opacity:1;visibility:visible;pointer-events:auto}
     .dd-panel-slot[data-open=false] .dd-panel{opacity:0;visibility:hidden;pointer-events:none}
     .dd-panel-slot[data-overlay=true]{position:absolute;inset:0 0 0 auto;width:min(420px,100%);overflow:visible;pointer-events:none;background:none;z-index:5}
+    .dd-panel-slot[data-overlay=true][data-open=false]{overflow:clip}
     .dd-panel-slot[data-overlay=true] .dd-panel{width:min(420px,100%);opacity:1;transform:translateX(100%);visibility:hidden;pointer-events:none;box-shadow:-12px 0 44px color-mix(in srgb,var(--ink) 8%,transparent)}
     .dd-panel-slot[data-overlay=true][data-open=true] .dd-panel{transform:none;visibility:visible;pointer-events:auto}
     .dd-ui{font-size:14px;line-height:1.55;overflow-wrap:anywhere;color:var(--ink)}
@@ -359,8 +360,8 @@ window.__ModuleLoader__.load({
           h('p',null,t('greet')+data.name+t('period')),h('p',null,t('welcome')),h('p',null,t('tip')),
           h('div',{className:'dd-row dd-chips'},...[1,2,3].map(i=>h('button',{key:i,type:'button',onClick:()=>draft('draft'+i)},t('starter'+i)))))
       }
-      // Select human input and assistant prose from the same event projection used for live Chat.
-      function messages(chat,session,worker) {
+      // The main feed shows committed deliveries. Worker sessions keep native streaming text.
+      function messages(chat,session,worker,legacyThrough) {
         const rows=[],seen=new Set(),lastByTurn=new Map()
         let latestInput
         const add=(row)=>{
@@ -373,8 +374,15 @@ window.__ModuleLoader__.load({
           if(text)add({key:node.turn===undefined||node.step===undefined?node.seq:'assistant:'+node.turn+':'+node.step,turn:node.turn,text,time:node.time||Date.now(),streaming})
         }
         for(const n of chat.nodes){
-          if(n.kind==='assistant')assistant(n)
-          else if((n.kind==='user'||n.kind==='steering')&&n.source?.kind==='user'){
+          if(n.kind==='assistant'){
+            if(worker||n.seq<=legacyThrough)assistant(n)
+          }else if(!worker&&n.kind==='tool-result'&&!n.isError&&n.name==='send_to_user'){
+            const delivery=n.meta?.deepdeep
+            if(Array.isArray(delivery?.messages))delivery.messages.forEach((text,index)=>{
+              if(typeof text==='string'&&text.trim())add({key:'delivery:'+n.seq+':'+index,
+                turn:delivery.turn,text,time:n.time})
+            })
+          }else if((n.kind==='user'||n.kind==='steering')&&n.source?.kind==='user'){
             const rpc=n.source.rpcId
             if(rpc&&seen.has(rpc))continue
             if(rpc)seen.add(rpc)
@@ -387,7 +395,7 @@ window.__ModuleLoader__.load({
             add({key:n.seq,time:n.time,error:true,text:n.message||t(n.kind==='turn-error'?'interrupted':'length')})
           }
         }
-        if(chat.partial)assistant(chat.partial,true)
+        if(worker&&chat.partial)assistant(chat.partial,true)
         for(const submission of session.pendingSubmissions){
           if(submission.placement==='transcript'&&!seen.has(submission.requestId))add({key:submission.requestId,mine:true,pending:true,
             time:submission.time,text:submission.text,files:submission.attachments})
@@ -518,7 +526,7 @@ window.__ModuleLoader__.load({
         const inbox=useProjection('inbox')
         const main=sessionId===data.main
         const worker=main?undefined:data.tasks.find(x=>x.id===sessionId)
-        const rows=R.useMemo(()=>messages(chat,session,worker),[chat,session,worker])
+        const rows=R.useMemo(()=>messages(chat,session,worker,data.legacyThrough),[chat,session,worker,data.legacyThrough])
         const link=R.useMemo(()=>{
           const byTurn=new Map()
           if(main)for(const task of data.tasks)for(const turn of (task.turns||[]).slice(-1)){
