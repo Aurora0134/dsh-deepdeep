@@ -72,7 +72,7 @@ export async function apply(ctx) {
     name: 'deepdeep', version: 1, global: { schema, initial: initialState() }, tables: {}
   }))
   // The storage facility leaves domain lifetime to its caller.
-  ctx.on('dispose', () => domain.close())
+  ctx.effect(() => () => domain.close())
   const api = ctx.sessionController
   const bound = new Map()
   const warn = error => ctx.logger.warn('deepdeep: ' + error.message)
@@ -250,7 +250,7 @@ export async function apply(ctx) {
     if (event.type !== 'turn/end' || app.scope(session.id) !== 'worker') return
     history(session.id).then(events => app.finish(session.id, event, events)).catch(warn)
   })
-  ctx.on('dispose', async () => {
+  ctx.effect(() => async () => {
     for (const dispose of bound.values()) dispose()
     bound.clear()
     await app.close()
