@@ -76,6 +76,41 @@ export function createAssistant(io, saved = initialState()) {
     return id
   }
 
+  // The session log is append-only. Rotate only the coordinator, not its work.
+  async function clearMain(old) {
+    if (!old || old !== state.main) throw new Error('Conversation changed. Refresh and try again.')
+    if (await io.busy(old)) return { blocked: true }
+    const plans = await io.plans(state.plans)
+    const id = randomUUID()
+    await io.create(id, undefined, state.name, 'main', modelsOf(state))
+    const moved = []
+    const target = sessionId => ({ target: { kind: 'session', sessionId } })
+    try {
+      for (const plan of plans) {
+        if (!['active', 'paused'].includes(plan.status)) continue
+        await io.edit(plan.id, target(id))
+        moved.push(plan.id)
+      }
+      if (await io.busy(old)) throw new Error('Conversation is busy. Try again when it is idle.')
+      await commit(s => {
+        s.main = id
+        s.legacyThrough = 0
+        for (const item of s.outbox) if (item.to === old) item.to = id
+        // Turn numbers are local to the old session.
+        for (const task of s.tasks) {
+          task.turns = []
+          task.notifiedTurn = null
+        }
+      })
+    } catch (error) {
+      for (const plan of moved) await io.edit(plan, target(old)).catch(io.warn)
+      throw error
+    }
+    io.bind(id)
+    io.unbind?.(old)
+    return { id }
+  }
+
   async function flush() {
     if (state.paused || closed) return
     for (const item of state.outbox) {
@@ -192,6 +227,10 @@ export function createAssistant(io, saved = initialState()) {
           results.push({ id: task.id, title: task.title, space: task.space, status: task.status })
       }
       return results
+    }
+    if (a.action === 'clearMain') {
+      if (role !== 'owner') throw new Error('Only the user can clear the conversation')
+      return clearMain(a.id)
     }
     if (a.action === 'models') {
       if (role !== 'owner') throw new Error('Only the user can inspect model settings')

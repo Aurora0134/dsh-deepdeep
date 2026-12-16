@@ -232,6 +232,15 @@ export async function apply(ctx) {
   }
   const app = createAssistant({
     save: next => domain.global.set(next), bind, history, warn, rename,
+    unbind(id) {
+      const agent = ctx.agents.get(id)
+      bound.get(agent)?.()
+      bound.delete(agent)
+    },
+    async busy(sessionId) {
+      const status = await api.state({sessionId}, AbortSignal.timeout(3000))
+      return status.running || status.pendingInput.length > 0 || status.queue?.some(item => item.placement !== 'context')
+    },
     models: ({ policy, main }) => modelView(policy, main),
     setModel: (role, selection, main) => storeModel(role, selection, main),
     async resolve(id) {
@@ -300,7 +309,7 @@ export async function apply(ctx) {
     },
     async edit(id, active) {
       const result = await ctx.schedule.edit(active === 'delete' ? { id, action: 'delete' } :
-        { id, action: 'update', patch: typeof active === 'object' ? active : { active } })
+        { id, action: 'update', patch: typeof active === 'object' ? active : { active } }, active?.target?.sessionId)
       if (!result.status && !result.deleted && active !== 'delete') throw new Error('Schedule is no longer available')
     }
   }, domain.global.get())
