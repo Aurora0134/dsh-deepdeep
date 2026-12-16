@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepdeep",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "A persistent personal assistant for DeepSeek Harness with delegated sessions, follow-ups and project memory.",
   "type": "module",
   "engines": {

@@ -161,8 +161,8 @@ window.__ModuleLoader__.load({
     .dd-folder .dd-sub{font-weight:400}
     .dd-ui .dd-folder{font-weight:600;font-size:14px}
     .dd-ui .dd-section{margin:15px 0 4px;font-size:12px;color:var(--muted)}
-    .dd-tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);padding:0 20px}
-    .dd-tabs button{border-radius:0;padding:9px 1px 12px;font-size:14px;background:transparent;color:var(--muted);border-bottom:2px solid transparent}
+    .dd-tabs{display:flex;border-bottom:1px solid var(--line);padding:0 4px}
+    .dd-tabs button{border-radius:0;padding:9px 16px 12px;font-size:14px;background:transparent;color:var(--muted);border-bottom:2px solid transparent}
     .dd-tabs button[aria-pressed=true]{color:var(--ink);border-color:currentColor}
     .dd-panel .dd-section{margin:20px 9px 5px;font-size:13px}
     .dd-panel .dd-item{padding-block:12px;font-size:14px}
