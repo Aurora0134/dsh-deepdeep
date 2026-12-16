@@ -14,7 +14,11 @@ window.__ModuleLoader__.load({
     const strings = {
       zh: {
         foldSidebar:'左侧会话栏', onEntry:'进入助理时收起', neverFold:'不自动收起',
-        archive:'历史任务', original:'原始指令', taskCount:'个任务', clearMain:'清空主对话', clearTitle:'清空主对话？', dismiss:'取消',
+        archive:'已结束任务', original:'原始指令', clearMain:'清空主对话', clearTitle:'清空主对话？', dismiss:'取消',
+        mySpaces:'我的事项', pinned:'置顶', idle:'暂无动态', earlier:'更早', fewer:'收起', moreSpaces:'显示更多事项',
+        pin:'置顶事项', unpin:'取消置顶', fold:'收起事项', unfold:'展开事项', search:'搜索事项', closeSearch:'关闭搜索',
+        searchHint:'搜索事项名称或目标', noMatches:'没有匹配的事项', progressTitle:'最新进展', materials:'资料', tasks:'任务',
+        noTasks:'暂无任务', noFiles:'暂无资料', waitingReview:'待你验收', respond:'答复', noUpdate:'暂无进展', unread:'未读', readMore:'展开全文', justNow:'刚刚',
         clearHint:'打开空白主对话，旧消息不再参与后续聊天。保留记忆、事项、任务、交付物、计划和设置。DSH 仍可能保留旧会话记录。',
         clearBusy:'主对话正在处理消息，请等回复和排队消息处理完再清空。', sent:'已送达', steer:'立即补充', withdraw:'撤回', queued:'等待发送', queueChanged:'这条消息已开始处理，请直接补充。', preview:'交付物预览', nextPage:'下一页', prevPage:'上一页', revealFile:'在文件夹中显示', noPreview:'无法预览该文件。可复制路径或在文件夹中查看。', detailError:'错误详情',
         rename:'修改名字', older:'查看更早的消息', today:'今天', yesterday:'昨天', typing:'正在回复', sending:'发送中…', latest:'回到最新消息',
@@ -53,7 +57,11 @@ window.__ModuleLoader__.load({
       },
       en: {
         foldSidebar:'Left sidebar', onEntry:'Collapse on entry', neverFold:'Never collapse automatically',
-        archive:'Past tasks', original:'Original request', taskCount:'tasks', clearMain:'Clear main chat', clearTitle:'Clear main chat?', dismiss:'Cancel',
+        archive:'Ended tasks', original:'Original request', clearMain:'Clear main chat', clearTitle:'Clear main chat?', dismiss:'Cancel',
+        mySpaces:'My spaces', pinned:'Pinned', idle:'No recent activity', earlier:'Earlier', fewer:'Show less', moreSpaces:'Show more spaces',
+        pin:'Pin space', unpin:'Unpin space', fold:'Collapse space', unfold:'Expand space', search:'Search spaces', closeSearch:'Close search',
+        searchHint:'Search titles and goals', noMatches:'No matching spaces', progressTitle:'Latest progress', materials:'Files', tasks:'Tasks',
+        noTasks:'No tasks yet', noFiles:'No files yet', waitingReview:'Needs your review', respond:'Reply', noUpdate:'No updates yet', unread:'Unread', readMore:'Show more', justNow:'Just now',
         clearHint:'Start a blank chat without earlier messages. Memories, projects, tasks, files, schedules and settings stay in place. DSH may retain the old session.',
         clearBusy:'Wait for the current reply and queued messages to finish before clearing.', sent:'Delivered', steer:'Send now', withdraw:'Withdraw', queued:'Queued', queueChanged:'This message has already started. Send a follow-up instead.', preview:'Preview file', nextPage:'Next page', prevPage:'Previous page', revealFile:'Show in folder', noPreview:'Preview unavailable. Copy the path or reveal it in a folder.', detailError:'Error details',
         rename:'Change name', older:'Earlier messages', today:'Today', yesterday:'Yesterday', typing:'Typing', sending:'Sending…', latest:'Latest messages',
@@ -157,11 +165,59 @@ window.__ModuleLoader__.load({
     .dd-ui .dd-item{display:flex;justify-content:flex-start;width:100%;gap:10px;padding:10px 9px;background:transparent;min-width:0}
     .dd-item .dd-grow{display:grid;gap:4px;text-align:start}
     .dd-item .dd-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .dd-folder .dd-grow{display:flex;flex-direction:column}
-    .dd-folder .dd-sub{font-weight:400}
-    .dd-ui .dd-folder{font-weight:600;font-size:14px}
+    .dd-panel .dd-bar{min-height:60px;gap:4px;padding-inline:18px 14px}
+    .dd-panel .dd-bar h2{font-size:17px;margin-inline-start:5px}
+    .dd-panel .dd-search{margin:0 0 8px}
+    .dd-group+.dd-group{margin-top:14px}
+    .dd-panel .dd-disclose{display:flex;background:none;color:var(--muted);margin:4px 0;padding:8px;gap:7px}
+    .dd-disclose .dd-sub{font-variant-numeric:tabular-nums}
+    .dd-matter{padding:5px;border-radius:14px;min-width:0}
+    .dd-matter[data-active=true]{padding:7px 8px;margin-bottom:10px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+    .dd-subject,.dd-progress,.dd-state{display:flex;align-items:center;min-width:0}
+    .dd-panel .dd-subject .dd-quiet{padding:5px}
+    .dd-panel .dd-title{background:none;justify-content:start;padding:5px 4px;font-size:14px}
+    .dd-matter[data-active=true] .dd-title{font-size:15px;font-weight:600}
+    .dd-state,.dd-progress{gap:6px;color:var(--muted);font-size:13px}
+    .dd-state[data-needs=true],.dd-state-icon[data-needs=true]{color:var(--accent)}
+    .dd-subject .dd-state{font-size:12px;margin-inline:5px;white-space:nowrap}
+    .dd-progress time,.dd-state time{margin-inline-start:auto}
+    .dd-swap{display:grid;align-items:center;justify-items:end}
+    .dd-swap>*{grid-area:1/1}
+    .dd-swap time{padding-inline:5px;white-space:nowrap}
+    @media(hover:hover){
+      .dd-swap time+button{opacity:0}
+      .dd-subject:is(:hover,:focus-within) .dd-swap button{opacity:1}
+      .dd-subject:is(:hover,:focus-within) time{visibility:hidden}
+    }
+    @media(hover:none){.dd-swap time{display:none}}
+    .dd-panel .dd-summary{display:flex;justify-content:start;width:calc(100% - 34px);padding:0;margin:2px 5px 10px 29px;color:var(--muted);background:none;font-weight:400}
+    .dd-panel :is(.dd-summary,.dd-title):hover{background:none;color:var(--accent)}
+    .dd-branch{background:var(--wash);border-radius:10px;padding:4px;margin:0 1px 2px}
+    .dd-matter[data-active=true] .dd-branch{background:var(--paper)}
+    .dd-panel .dd-leaf{display:flex;width:100%;background:none;text-align:start;justify-content:start;gap:9px;font-size:13.5px;padding:9px 10px}
+    .dd-leaf .dd-sub{flex:none}
+    .dd-state-icon{display:inline-flex;color:var(--muted);flex:none}
+    .dd-panel :is(.dd-subject,.dd-state,.dd-leaf) .dd-dot{align-self:center;width:6px;height:6px;margin:0 3px}
+    .dd-intro{padding:5px 8px 20px;line-height:1.75;overflow-wrap:anywhere}
+    .dd-intro h2{font-size:20px;line-height:1.5}
+    .dd-intro p{margin-top:6px;font-size:14px;white-space:pre-wrap}
+    .dd-intro .dd-goal{color:var(--muted)}
+    .dd-panel .dd-intro .dd-text-toggle{display:inline;padding:1px 4px;color:var(--accent);background:none}
+    .dd-progress{margin-top:20px}
+    .dd-intro details{margin-top:7px;color:var(--muted)}
+    .dd-task-row{padding:8px 0;border-bottom:1px solid var(--line)}
+    .dd-panel .dd-task-body{display:grid;width:100%;grid-template-columns:minmax(0,1fr);background:none;text-align:start;padding:9px;overflow-wrap:anywhere}
+    .dd-task-body strong{font-size:15px;font-weight:600}
+    .dd-answer,.dd-task-row>button+button{margin:2px 9px 7px}
+    .dd-answer summary,.dd-answer[open] summary{display:inline-flex;align-items:center;gap:6px;color:var(--accent);border-radius:8px;padding:6px 12px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+    .dd-panel .dd-answer form{border:none}
+    .dd-space-actions{margin:16px 8px 4px}
+    .dd-panel .dd-material .dd-grow{grid-template-columns:minmax(0,1fr)}
+    @media(prefers-reduced-motion:no-preference){.dd-state-icon[data-live=true] svg{animation:dd-spin 2s linear infinite}}
+    @keyframes dd-spin{to{transform:rotate(360deg)}}
     .dd-ui .dd-section{margin:15px 0 4px;font-size:12px;color:var(--muted)}
-    .dd-tabs{display:flex;border-bottom:1px solid var(--line);padding:0 4px}
+    .dd-tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px;margin:0 -17px 8px}
+    .dd-tabs button span{font-size:12px;padding:0 6px;line-height:18px;border-radius:5px;background:var(--wash);font-weight:400}
     .dd-tabs button{border-radius:0;padding:9px 16px 12px;font-size:14px;background:transparent;color:var(--muted);border-bottom:2px solid transparent}
     .dd-tabs button[aria-pressed=true]{color:var(--ink);border-color:currentColor}
     .dd-panel .dd-section{margin:20px 9px 5px;font-size:13px}
@@ -172,7 +228,6 @@ window.__ModuleLoader__.load({
     .dd-ui .dd-dot:is([data-state=review],[data-state=approval],[data-state=question],[data-state=waiting]){background:#e6a449}
     .dd-ui .dd-dot[data-state=failed]{background:#e66c63}
     .dd-ui .dd-dot[data-new=true]{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
-    .dd-ui .dd-routes{margin-top:14px;padding-top:8px;border-top:1px solid var(--line)}
     .dd-ui .dd-danger{color:color-mix(in srgb,#e14040 80%,var(--ink));background:none}
     .dd-dialog{margin:auto;padding:22px;width:min(410px,90vw);border-radius:18px;color:var(--ink);background:var(--paper);border:1px solid var(--line)}
     .dd-dialog::backdrop{background:#0007}
@@ -352,6 +407,10 @@ window.__ModuleLoader__.load({
       }
       const conversation = NS + '.thread'
       const glyphs = {
+        search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6', pin:'M6 3h12l-2 2v5l3 4v1H5v-1l3-4V5zM12 15v6',
+        list:'M9 6h12M9 12h12M9 18h12M2 6l1 1 2-2M2 12l1 1 2-2M2 18l1 1 2-2',
+        ask:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3v-3q-1 0-1-2V6q0-2 2-2ZM8 9h8m-8 4h5',
+        run:'M12 3a9 9 0 1 0 9 9M16 4l1 .5M20 7.5l.4 1',
         activity:'M2 12h5l3-8 4 16 3-8h5',folder:'M3 5h7l2 2h9v12H3z',archive:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
         trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
         check:'M5 12l5 5L20 7',pencil:'M4 16l12-12 4 4L8 20H4zM14 6l4 4',reply:'M10 6l-6 6 6 6M4 12h9q7 0 7 7',
@@ -421,7 +480,7 @@ window.__ModuleLoader__.load({
         const [editing,change]=useState(false)
         const [draft,type]=useState('')
         return h('div',{className:'dd-contact'},
-          h('button',{className:'dd-hello',type:'button',onClick:()=>jump('activity'),title:t('activity'),'aria-label':t('activity')},
+          h('button',{className:'dd-hello',type:'button',onClick:()=>jump('board'),title:t('mySpaces'),'aria-label':t('mySpaces')},
             h(Avatar,{size:54}),count(data.tasks.filter(x=>x.unread).length)),
           editing?h('form',{className:'dd-rename',onSubmit:e=>{
             e.preventDefault()
@@ -917,11 +976,82 @@ window.__ModuleLoader__.load({
           try{localStorage.setItem(sidebarKey,value)}catch{/* Keep the choice for this visit. */}
         }]
       }
+      const pinKey=NS+'.pinnedSpaces'
+      function Summary({text,className,limit}){
+        const [full,setFull]=useState(false)
+        const short=excerpt(text)
+        const long=short.length>limit||text.length>600
+        return h('p',{className},full?text:long?short.slice(0,limit)+'…':short,
+          long&&h('button',{type:'button',className:'dd-text-toggle','aria-expanded':full,onClick:()=>setFull(!full)},t(full?'fewer':'readMore')))
+      }
+      const relative=new Intl.RelativeTimeFormat(undefined,{numeric:'auto',style:'short'})
+      function recent(at){
+        if(!at)return null
+        const minutes=Math.max(0,Math.floor((Date.now()-at)/60000))
+        const label=minutes<1?t('justNow'):minutes<60?relative.format(-minutes,'minute'):
+          minutes<1440?relative.format(-Math.floor(minutes/60),'hour'):relative.format(-Math.floor(minutes/1440),'day')
+        return h('time',{title:new Date(at).toLocaleString()},label)
+      }
+      const ended=x=>x.status==='accepted'||x.status==='cancelled'
+      const checking=x=>['running','waiting','paused'].includes(x.status)
+      const taskText=x=>x.status==='running'?x.progress:x.summary||x.progress
+      function spaceGroups(data,byTime){
+        const groups=new Map(data.spaces.map(space=>[space.id,{space,items:[],rows:[]}]))
+        const reviews=new Map()
+        for(const task of byTime){
+          groups.get(task.space)?.items.push(task)
+          if(task.reviewOf){
+            if(!reviews.has(task.reviewOf))reviews.set(task.reviewOf,[])
+            reviews.get(task.reviewOf).push(task)
+          }
+        }
+        for(const group of groups.values()){
+          const {space,items,rows}=group
+          for(const task of items){
+            if(task.reviewOf)continue
+            // A blocked review belongs to its parent row, but actions must target its own session.
+            const checks=reviews.get(task.id)||[]
+            const check=checks.find(checking)
+            const failedCheck=task.status==='review'&&checks[0]?.status==='failed'&&checks[0].updated>=task.updated
+            const target=check||(failedCheck?checks[0]:task)
+            let state=statusOf(data,target)
+            if(state==='review'&&data.manualReview)state='waitingReview'
+            if(check&&state==='running')state='reviewing'
+            const needs=!['running','reviewing','review','accepted','cancelled','paused'].includes(state)
+            rows.push({task,target,state,needs,unread:task.unread||checks.some(x=>x.unread),
+              updated:Math.max(task.updated,checks[0]?.updated||0)})
+          }
+          rows.sort((a,b)=>Number(b.needs)-Number(a.needs)||b.updated-a.updated)
+          group.live=rows.filter(x=>!ended(x.target)&&x.state!=='paused')
+          group.needs=group.live.filter(x=>x.needs).length
+          group.updated=Math.max(space.updated||0,items[0]?.updated||0)
+          group.progress=(space.updated>=group.updated&&space.brief)||(items.length&&taskText(items[0]))||space.brief
+        }
+        return groups
+      }
       function Page({SessionProvider,renderSlot}) {
-        const [data,set]=useState(null),[tab,show]=useState('activity'),[filter,choose]=useState('')
+        const [data,set]=useState(null),[tab,show]=useState('board'),[filter,choose]=useState('')
         const [visible,setVisible]=useState(true),[motion,setMotion]=useState(false),[compact,narrow]=useState(false),[worker,inspect]=useState(()=>routeTo),[selected,selectTask]=useState('')
         const reading=useRef(new Set())
-        const [historyOpen,toggleHistory]=useState(false)
+        const [query,search]=useState(null),[expanded,expand]=useState({})
+        const [,tick]=useState(0)
+        useEffect(()=>{
+          if(!visible||!['board','spaces'].includes(tab))return
+          const timer=setInterval(()=>tick(n=>n+1),60000)
+          return ()=>clearInterval(timer)
+        },[visible,tab])
+        const [part,switchPart]=useState('tasks'),[historyOpen,toggleHistory]=useState(false)
+        const [pins,setPins]=useState(()=>{
+          try{const value=JSON.parse(localStorage.getItem(pinKey));return Array.isArray(value)?value:[]}
+          catch{return []}
+        })
+        const scroll=useRef(null),restore=useRef(null)
+        R.useLayoutEffect(()=>{
+          if(restore.current!==null&&scroll.current){
+            scroll.current.scrollTop=restore.current
+            restore.current=null
+          }
+        },[tab,filter,selected])
         const [file,setFile]=useState(null)
         const [editing,editPlan]=useState(''),[error,fail]=useState(''),[notice,tell]=useState(''),[busy,lock]=useState(false)
         const [timing,when]=useState('once'),[confirm,ask]=useState('')
@@ -987,15 +1117,28 @@ window.__ModuleLoader__.load({
           return ()=>{mounted.current=false;++seq.current;clearInterval(timer);resize.disconnect()}
         },[])
         useEffect(()=>{if(notice){const timer=setTimeout(()=>tell(''),3200);return ()=>clearTimeout(timer)}},[notice])
-        const home=tab==='activity'||tab==='board'
+        const home=tab==='board'
         const jump=(key,back=false)=>{
           if(!back){
-            if(key==='board'||key==='activity')trail.current=[]
-            else if(key!==tab)trail.current.push({tab,filter,selected})
+            if(key==='board'){trail.current=[];search(null)}
+            else if(!(tab==='new'&&key==='spaces'||tab==='newTask'&&key==='task')&&(key!==tab||key==='task'))
+              trail.current.push({tab,filter,selected,part,historyOpen,top:scroll.current?.scrollTop})
           }
           show(key);reveal(true);tell('');ask('');fail('');editPlan('');when('once')
         }
-        const detail=id=>{selectTask(id);jump('task');call({action:'read',id}).then(refresh).catch(e=>fail(e.message))}
+        const openSpace=id=>{
+          if(tab==='task'&&trail.current.at(-1)?.tab==='spaces'&&trail.current.at(-1).filter===id)return back()
+          choose(id);switchPart('tasks');toggleHistory(false);jump('spaces')
+        }
+        const detail=id=>{
+          const task=data.tasks.find(x=>x.id===id)
+          if(tab!=='task'||id!==selected){
+            jump('task')
+            if(home&&task)trail.current.push({tab:'spaces',filter:task.space,selected:'',part:'tasks',historyOpen:ended(task)})
+            selectTask(id)
+          }else reveal(true)
+          call({action:'read',id}).then(refresh).catch(e=>fail(e.message))
+        }
         const markRead=id=>{
           if(reading.current.has(id))return Promise.resolve()
           reading.current.add(id)
@@ -1034,8 +1177,8 @@ window.__ModuleLoader__.load({
           error?empty(error,btn('retry',start)):empty(t('loading')))))
         const {spaces,tasks,memories,plans,workspaces,paused,pending,attention}=data
         const byTime=[...tasks].sort((a,b)=>b.updated-a.updated)
-        const needs=byTime.filter(x=>!['running','paused','accepted','cancelled'].includes(statusOf(data,x)))
-        const archive=byTime.filter(x=>['accepted','cancelled','paused'].includes(statusOf(data,x)))
+        const groups=spaceGroups(data,byTime)
+        const needs=[...groups.values()].reduce((n,g)=>n+g.needs,0)
         const suggestions=memories.filter(x=>x.suggested)
         const spaceName=id=>spaces.find(x=>x.id===id)?.title || t('global')
         const options=spaces.map(s=>[s.id,s.title])
@@ -1044,7 +1187,7 @@ window.__ModuleLoader__.load({
           field('title','spaceTitle',x?.title),field('goal','goal',x?.goal,'area'),
           h('label',null,t('workspace'),select('workspace',[['',t('none')],...workspaces.map(w=>[w.id,w.title])],x?.workspace||'')),
           field('brief','brief',x?.brief,'area',false)
-        ],a=>({...a,id:x?.id}),r=>{choose(r.id);jump('spaces')})
+        ],a=>({...a,id:x?.id}),r=>x?back():openSpace(r.id))
         const taskLink=task=>h(TaskLink,{task,key:task.id})
         const section=(label,items)=>items.length>0 && h('section',null,h('h3',{className:'dd-section'},t(label)+' · '+items.length),...items.map(taskLink))
         const insert=text=>{goMain();if(edit.current)edit.current(text);else fail(t('offline'))}
@@ -1061,22 +1204,22 @@ window.__ModuleLoader__.load({
         function taskView(x) {
           if(!x)return empty()
           const review=tasks.filter(r=>r.reviewOf===x.id)
-          const checking=review.some(r=>['running','waiting','paused'].includes(r.status))
+          const inReview=review.some(checking)
           const accepted=x.status==='accepted'
           const active=!accepted&&x.status!=='cancelled'
           const blocked=!!attention[x.id]
           const latest=x.status==='running'?x.progress:x.summary||x.progress
           const prompt=accepted?'change':x.status==='running'?'add':'feedback'
           return h('section',{key:x.id},
-            h('article',null,row(grow(h('button',{type:'button',className:'dd-quiet',onClick:()=>{choose(x.space);jump('spaces')}},
+            h('article',null,row(grow(h('button',{type:'button',className:'dd-quiet',onClick:()=>openSpace(x.space)},
               spaceName(x.space),glyph('next',12))),h('span',{className:'dd-tag'},t(statusOf(data,x)))),
               h('h2',null,x.reviewOf?t('reviewOf')+' · ':'',x.title),
               latest&&h('div',{className:'dd-result'},h(MarkdownText,{text:latest,streaming:false,labels})),
               row(x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>open(x.id),blocked),btn('followTask',()=>insert(reference(x)))),
               ...x.files.map(fileRow(x)),row(
                 x.status==='running'&&btn('pause',()=>run({action:'pause',id:x.id})),
-                x.status==='review'&&!x.reviewOf&&btn(checking?'reviewing':'verify',()=>run({action:'verify',id:x.id},r=>detail(r.id)),false,paused||busy||checking),
-                x.status==='review'&&btn('accept',()=>run({action:'accept',id:x.id}),true,checking||busy),
+                x.status==='review'&&!x.reviewOf&&btn(inReview?'reviewing':'verify',()=>run({action:'verify',id:x.id},r=>detail(r.id)),false,paused||busy||inReview),
+                x.status==='review'&&btn('accept',()=>run({action:'accept',id:x.id}),true,inReview||busy),
                 active&&remove('cancel','cancel',x.id))),
             !blocked&&!paused&&(active||accepted)&&h('details',{className:'dd-add',key:prompt},
               h('summary',null,t(prompt)),form(accepted?'revise':'continue','submit',[
@@ -1100,53 +1243,128 @@ window.__ModuleLoader__.load({
         const navigate=(key,n=0,icon)=>h('button',{type:'button',className:'dd-item',key,onClick:()=>jump(key)},
           icon&&glyph(icon,16),grow(t(key)),n>0&&sub(n),glyph('next',15))
         const newSpace=()=>h('button',{type:'button',onClick:()=>jump('new')},glyph('plus'),t('new'))
-        const folder=({space:s,items})=>{
-          const current=items.filter(x=>!['accepted','cancelled'].includes(x.status))
-          const meta=[items.length+' '+t('taskCount'),...new Set(current.map(x=>t(statusOf(data,x))))]
-          if(s.workspace)meta.push(workspaces.find(w=>w.id===s.workspace)?.title)
-          return h('button',{key:s.id,type:'button',className:'dd-item dd-folder',onClick:()=>{choose(s.id);jump('spaces')}},
-            glyph('folder'),grow(s.title,sub(meta.filter(Boolean).join(' · '))),glyph('next',15))
+        const flip=(key,value)=>expand(prev=>({...prev,[key]:!value}))
+        const pin=id=>{
+          const pinned=pins.includes(id)
+          const next=pinned?pins.filter(v=>v!==id):[id,...pins]
+          setPins(next)
+          try{localStorage.setItem(pinKey,JSON.stringify(next))}catch{/* In-memory only. */}
+          if(!pinned){expand(prev=>({...prev,pinned:true}));if(home)scroll.current.scrollTop=0}
         }
-        function boardGroups(){
-          const groups=new Map([...spaces].reverse().map(space=>[space.id,{space,items:[]}]))
-          for(const task of byTime)groups.get(task.space)?.items.push(task)
-          return [...groups.values()].sort((a,b)=>(b.items[0]?.updated||0)-(a.items[0]?.updated||0))
+        const disclosure=(label,open,click,n)=>h('button',{type:'button',className:'dd-disclose','aria-expanded':open,onClick:click},
+          glyph(open?'down':'next',13),h('span',null,t(label)),n!=null&&sub(n))
+        const stateIcon=x=>h('span',{className:'dd-state-icon','data-needs':x.needs,'data-live':['running','reviewing'].includes(x.state)},
+          glyph(x.needs?'ask':ended(x.target)?'check':x.state==='paused'?'time':x.state==='review'?'list':'run',15))
+        const leaf=x=>h('button',{key:x.task.id,type:'button',className:'dd-leaf',onClick:()=>detail(x.target.id),title:x.task.title},
+          stateIcon(x),h('span',{className:'dd-crumb dd-grow'},x.task.title),
+          x.unread&&h('span',{className:'dd-dot','data-new':true,title:t('unread')}),
+          x.state!=='running'&&sub(t(x.state)))
+        function matter(group){
+          const {space:s,live,needs,updated,progress,rows}=group
+          const active=!!live.length,pinned=pins.includes(s.id)
+          const key=s.id+active,open=expanded[key]??active
+          const label=live.find(x=>x.state==='running'||x.state==='reviewing')?.state||live[0]?.state
+          const shown=(active?live:rows).slice(0,7)
+          const foldedUnread=rows.some(x=>x.unread&&(!open||!shown.includes(x)))
+          return h('section',{key:s.id,className:'dd-matter','data-active':active},
+            h('div',{className:'dd-subject'},
+              h('button',{type:'button',className:'dd-quiet',title:t(open?'fold':'unfold'),'aria-expanded':open,onClick:()=>flip(key,open)},
+                glyph(open?'down':'next',15)),
+              h('button',{type:'button',className:'dd-title dd-grow',onClick:()=>openSpace(s.id),title:s.title},
+                h('span',{className:'dd-crumb'},s.title)),
+              foldedUnread&&h('span',{className:'dd-dot','data-new':true,title:t('unread')}),
+              label&&(!open||needs||label==='running')?h('span',{className:'dd-state','data-needs':!!needs},
+                needs?t('needs')+' '+needs:t(label)):null,
+              h('span',{className:'dd-swap'},recent(updated),iconBtn('pin',pinned?'unpin':'pin',()=>pin(s.id)))),
+            open&&progress&&h('button',{className:'dd-summary',type:'button',onClick:()=>openSpace(s.id)},
+              h('span',{className:'dd-crumb'},excerpt(progress))),
+            open&&rows.length>0&&h('div',{className:'dd-branch'},
+              ...shown.map(leaf),
+              (active?live:rows).length>7&&btn('moreTasks',()=>openSpace(s.id))))
+        }
+        function board(){
+          const term=query?.trim().toLocaleLowerCase()||''
+          const list=[...groups.values()].filter(({space:s})=>!term||[s.title,s.goal].some(v=>v.toLocaleLowerCase().includes(term)))
+          const pinned=list.filter(g=>pins.includes(g.space.id)).sort((a,b)=>pins.indexOf(a.space.id)-pins.indexOf(b.space.id))
+          const others=list.filter(g=>!pins.includes(g.space.id)).sort((a,b)=>b.updated-a.updated)
+          const active=others.filter(g=>g.live.length).sort((a,b)=>Number(!!b.needs)-Number(!!a.needs))
+          const idle=others.filter(g=>!g.live.length)
+          const recent=idle.filter(g=>!g.updated||g.updated>Date.now()-7*86400000)
+          const group=(label,all,first=all)=>{
+            if(!all.length)return null
+            const key=term?label+'Search':label,open=expanded[key]??true
+            const more=label+'All',full=expanded[more]||!!term
+            return h('section',{className:'dd-group'},disclosure(label,open,()=>flip(key,open),all.length),
+              open&&(full?all:first).map(matter),
+              open&&!term&&first.length<all.length&&disclosure(full?'fewer':label==='idle'?'earlier':'moreSpaces',
+                !!full,()=>flip(more,full),full?null:all.length-first.length))
+          }
+          return h(R.Fragment,null,
+            query!==null&&h('input',{className:'dd-search',type:'search',autoFocus:true,value:query,
+              placeholder:t('searchHint'),'aria-label':t('search'),onChange:e=>search(e.target.value),
+              onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();search(null)}}}),
+            !list.length?(term?empty(t('noMatches')):empty(h('strong',null,t('nothing')),sub(t('grouped')),newSpace())):
+              h('div',null,group('pinned',pinned),group('active',active,active.length>6?active.slice(0,5):active),group('idle',idle,recent)))
+        }
+        function taskRow(x,progress){
+          const {target,task,state,needs}=x,body=taskText(target)
+          const reply=state==='waiting'&&!paused
+          return h('section',{key:task.id,className:'dd-task-row'},
+            h('button',{type:'button',className:'dd-task-body',onClick:()=>detail(target.id)},
+              h('span',{className:'dd-state','data-needs':needs},stateIcon(x),
+                target!==task&&state!=='reviewing'?t('reviewOf')+' · ':'',t(state),
+                x.unread&&h('span',{className:'dd-dot','data-new':true,title:t('unread')}),recent(x.updated)),
+              h('strong',null,task.title),body&&body!==progress&&h('span',{className:'dd-note'},excerpt(body))),
+            attention[target.id]?btn('answer',()=>open(target.id),true):
+              reply?h('details',{className:'dd-answer'},h('summary',null,glyph('reply',15),t('respond')),
+                form('continue','submit',[h('textarea',{name:'text',required:true,'aria-label':t('respond')})],a=>({...a,id:target.id}))):
+              needs&&btn('answer',()=>detail(target.id)))
+        }
+        function spaceDetail(group){
+          if(!group)return empty()
+          const {space:s,rows,items,progress,updated}=group
+          const files=items.flatMap(x=>x.files.map(path=>({task:x,path})))
+          const endedRows=rows.filter(x=>ended(x.target))
+          const workspace=workspaces.find(w=>w.id===s.workspace)
+          const actions=row(btn('compose',()=>insert(reference(s))),!paused&&btn('newTask',()=>jump('newTask')),
+            iconBtn('pin',pins.includes(s.id)?'unpin':'pin',()=>pin(s.id)))
+          return h('section',null,
+            h('div',{className:'dd-intro'},
+              h('h2',null,s.title),h(Summary,{className:'dd-goal',text:s.goal,limit:64}),
+              workspace&&sub(workspace.title),
+              h('div',{className:'dd-progress'},glyph('activity',16),t('progressTitle'),recent(updated)),
+              h(Summary,{text:progress||t('noUpdate'),limit:98}),
+              s.brief&&s.brief!==progress&&h('details',null,h('summary',null,t('brief')),pre(s.brief))),
+            h('div',{className:'dd-tabs'},...['tasks','materials'].map(key=>
+              h('button',{type:'button',key,'aria-pressed':part===key,onClick:()=>switchPart(key)},
+                glyph(key==='tasks'?'list':'folder',16),t(key),h('span',null,key==='tasks'?rows.length:files.length)))),
+            part==='tasks'?h(R.Fragment,null,
+              !rows.length&&h('div',{className:'dd-info'},t('noTasks')),
+              ...rows.filter(x=>!ended(x.target)).map(x=>taskRow(x,progress)),
+              endedRows.length>0&&disclosure('archive',historyOpen,()=>toggleHistory(!historyOpen),endedRows.length),
+              historyOpen&&endedRows.map(leaf)):
+              files.length?files.map(({task,path})=>h('button',{key:task.id+path,type:'button',className:'dd-item dd-material',title:path,
+                onClick:()=>preview(path,task.id)},glyph('file'),grow(h('span',{className:'dd-crumb'},path.split(/[\\/]/).pop()||path),
+                sub(task.title)),glyph('next',14))):h('div',{className:'dd-info'},t('noFiles')),
+            h('div',{className:'dd-space-actions'},actions))
         }
         function content(){
-          if(tab==='board')return !spaces.length?empty(h('strong',null,t('nothing')),sub(t('grouped')),newSpace()):
-            h('section',null,...boardGroups().map(folder))
+          if(home)return board()
           if(tab==='models')return h(Models)
           if(tab==='preview'&&file)return h(FilePreview,{file,key:file.id+file.path,copy,fail})
           if(tab==='new')return spaceForm()
-          if(tab==='spaces'){
-            const s=spaces.find(x=>x.id===filter)
-            if(!s)return empty()
-            return h('section',null,h('article',null,h('h2',null,s.title),h('details',null,h('summary',null,t('goal')),pre(s.goal),pre(s.brief)),
-              sub(workspaces.find(w=>w.id===s.workspace)?.title||t('none')),
-              row(btn('compose',()=>insert(reference(s)),true),btn('edit',()=>jump('edit')))),
-              !paused&&h('details',null,h('summary',null,t('newTask')),
-                form('dispatch','delegate',[field('title','taskTitle'),field('text','instruction','','area')],a=>({...a,space:s.id}),r=>detail(r.id))),
-              ...byTime.filter(x=>x.space===s.id).map(taskLink),...plans.filter(p=>p.space===s.id).map(p=>h('button',{className:'dd-item',key:p.id,onClick:()=>jump('plans')},glyph('time'),p.title)))
-          }
+          if(tab==='spaces')return spaceDetail(groups.get(filter))
+          if(tab==='newTask')return form('dispatch','delegate',[field('title','taskTitle'),field('text','instruction','','area')],
+            a=>({...a,space:filter}),r=>detail(r.id))
           if(tab==='edit')return spaceForm(spaces.find(s=>s.id===filter))
           if(tab==='task')return taskView(tasks.find(x=>x.id===selected))
-          if(tab==='activity')return h('section',null,
-            section('needs',needs),section('running',byTime.filter(x=>statusOf(data,x)==='running')),
-            !byTime.length&&empty(t('nothing'),newSpace()),
-            h('div',{className:'dd-routes'},
-              archive.length>0&&h('button',{type:'button',className:'dd-item','aria-expanded':historyOpen,onClick:()=>toggleHistory(!historyOpen)},
-                glyph('archive',16),grow(t('archive')),sub(archive.length),glyph(historyOpen?'down':'next',15)),
-              historyOpen&&archive.map(taskLink),
-              navigate('plans',plans.filter(x=>x.status==='active').length,'time'),
-              navigate('files',tasks.reduce((n,x)=>n+x.files.length,0),'file'),
-              suggestions.length>0&&navigate('memories',suggestions.length)))
           if(tab==='menu')return h('section',null,navigate('models'),navigate('plans'),navigate('files'),
             navigate('memories',suggestions.length),navigate('profile'),h('article',null,sub(t('owner')),
               btn(paused?'resumeAll':'pauseAll',()=>run({action:paused?'resumeAll':'pauseAll'}),false,busy)),
             h('button',{type:'button',className:'dd-item dd-danger',disabled:busy,onClick:()=>ask('clearMain')},glyph('trash',16),t('clearMain')),
             confirm==='clearMain'&&h(ClearDialog,{cancel:()=>ask(''),clear:()=>run({action:'clearMain',id:data.main},reply=>{
               if(reply.blocked)return fail(t('clearBusy'))
-              jump('activity');goMain()
+              jump('board');goMain()
             })}))
           if(tab==='profile')return h('section',null,
             form('profile','save',[field('name','name',data.name),field('style','style',data.style,'area',false)]),
@@ -1177,8 +1395,10 @@ window.__ModuleLoader__.load({
         }
         const active=tasks.find(x=>x.id===worker && x.status!=='cancelled')
         const back=()=>{
-          const previous=trail.current.pop()||{tab:'activity',filter:'',selected:''}
-          choose(previous.filter);selectTask(previous.selected);jump(previous.tab,true)
+          const previous=trail.current.pop()||{tab:'board'}
+          restore.current=previous.top??0
+          switchPart(previous.part||'tasks');toggleHistory(!!previous.historyOpen)
+          choose(previous.filter||'');selectTask(previous.selected||'');jump(previous.tab,true)
         }
         const thread=id=>h(Retained,{id,key:id,SessionProvider,renderSlot})
         const feedback=h(R.Fragment,null,
@@ -1189,14 +1409,14 @@ window.__ModuleLoader__.load({
         const panel=h('div',{className:'dd-panel-slot','data-open':visible?'true':'false','data-overlay':compact?'true':'false','data-animate':motion?'true':'false'},
           h('aside',{className:'dd-ui dd-panel',ref:panelRef,'data-overlay':compact?'true':'false','aria-label':t('board'),'aria-hidden':visible?undefined:'true'},
             h('div',{className:'dd-bar'},!home&&iconBtn('back','back',back),
-              grow(h('h2',null,home?t('board'):t(tab))),
+              grow(tab==='spaces'?h('button',{type:'button',className:'dd-quiet',onClick:trail.current.at(-1)?.tab==='board'?back:()=>jump('board')},t('mySpaces')):
+                h('h2',null,home?t('mySpaces'):t(tab))),
+              home&&iconBtn(query===null?'search':'close',query===null?'search':'closeSearch',()=>search(query===null?'':null)),
               home&&iconBtn('plus','new',()=>jump('new')),
+              tab==='spaces'&&iconBtn('pencil','edit',()=>jump('edit')),
               tab!=='menu'&&iconBtn('more','menu',()=>jump('menu')),iconBtn(compact?'close':'panel','hide',()=>reveal(false),hideRef)),
-            home&&h('div',{className:'dd-tabs'},...['activity','board'].map(key=>
-              h('button',{type:'button',key,'aria-pressed':tab===key,onClick:()=>jump(key)},
-                glyph(key==='activity'?'activity':'folder',16),t(key==='activity'?key:'spaces')))),
             compact&&visible&&feedback,
-            h('div',{className:'dd-scroll',key:tab+selected},content())))
+            h('div',{className:'dd-scroll',ref:scroll,key:tab+selected+filter},content())))
         return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview,read:markRead}},frame(
           h('div',{className:'dd-center'},
             h('div',{className:'dd-ui'},
@@ -1204,7 +1424,7 @@ window.__ModuleLoader__.load({
                 grow(h('span',{className:'dd-crumb'},active.title)),btn('task',()=>detail(worker))):
                 h('header',{className:'dd-top'},h(AvatarName,{data,jump,run,busy}),
                   h('div',{className:'dd-controls'},
-                    !visible&&needs.length>0&&h('button',{type:'button',onClick:()=>jump('activity'),title:t('needs')},needs.length),
+                    !visible&&needs>0&&h('button',{type:'button',onClick:()=>{jump('board');expand({active:true,pinned:true,activeAll:true})},title:t('needs')},needs),
                     !visible&&iconBtn('more','menu',()=>jump('menu')),
                     !visible&&iconBtn('panel','expand',()=>reveal(true),expandRef))),
               !(compact&&visible)&&feedback),

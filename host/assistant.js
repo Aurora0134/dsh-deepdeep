@@ -59,7 +59,7 @@ export function createAssistant(io, saved = initialState()) {
     const spaces = state.spaces.filter(s => !worker || worker.space === s.id)
     const memory = state.memories.filter(m => !m.suggested && (!m.space || m.space === worker?.space))
     const data = { name: state.name, style: state.style, paused: state.paused, manualReview: !!state.manualReview,
-      spaces: spaces.slice(-12).map(s => ({ ...s, brief: s.brief.slice(0, 600) })),
+      spaces: spaces.slice(-12).map(({id,title,goal,workspace,brief}) => ({id,title,goal,workspace,brief:brief.slice(0,600)})),
       memory: memory.slice(-16).map(m => m.text.slice(0, 340)),
       recent: worker ? [] : state.tasks.filter(t => t.status === 'accepted').sort((a,b)=>b.updated-a.updated)
         .slice(0,6).map(t => [t.id,t.title,t.space,t.summary.slice(0,260)]),
@@ -293,7 +293,7 @@ export function createAssistant(io, saved = initialState()) {
       const workspace = a.workspace ?? prev.workspace ?? ''
       if (workspace) find(io.workspaces(), workspace)
       const space = { id: prev.id || randomUUID(), title: clean(a.title ?? prev.title, 96),
-        goal: clean(a.goal ?? prev.goal, 1200), workspace,
+        goal: clean(a.goal ?? prev.goal, 1200), workspace, updated: now(),
         brief: a.brief === undefined ? prev.brief || '' : a.brief ? clean(a.brief, 4000) : '' }
       await commit(s => { s.spaces = [...s.spaces.filter(x => x.id !== space.id), space] })
       return space
