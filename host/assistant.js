@@ -142,10 +142,12 @@ export function createAssistant(io, saved = initialState()) {
       const status = reason === 'blocked' || (question && reason === 'completed') ? 'waiting' :
         reason === 'completed' && text ? 'review' : 'failed'
       task.unread = true
+      task.notifiedTurn = null
       log(task, status, task.summary)
       if (status === 'review' && task.reviewOf) {
         const original = find(s.tasks, task.reviewOf)
         original.unread = true
+        original.notifiedTurn = null
         log(original, original.status, result)
       }
       s.outbox = s.outbox.filter(x=>x.task!==id || x.to!==s.main)
@@ -213,7 +215,11 @@ export function createAssistant(io, saved = initialState()) {
         pending: outbox.map(x => ({ task:x.task, report:x.to === state.main, error:x.error || '' })) }
     }
     if (role === 'owner' && a.action === 'read') {
-      if (find(state.tasks,a.id).unread) await commit(s => { find(s.tasks,a.id).unread = false })
+      if (find(state.tasks,a.id).unread) await commit(s => {
+        const task = find(s.tasks,a.id)
+        task.unread = false
+        task.notifiedTurn = null
+      })
       return { id:a.id }
     }
     if (role==='owner' && a.action==='reviewMode') {
@@ -389,6 +395,7 @@ export function createAssistant(io, saved = initialState()) {
     task.summary = ''
     task.progress = ''
     task.unread = false
+    task.notifiedTurn = null
     task.changes = [...(task.changes || []),text].slice(-16)
     delete task.question
     log(task, 'running', text)
@@ -407,7 +414,14 @@ export function createAssistant(io, saved = initialState()) {
   }
   function recordReport(id,turn) {
     return serialize(async () => {
-      if (state.tasks.some(x=>x.id===id)) await commit(s=>linkTurn(find(s.tasks,id),turn))
+      if (!state.tasks.some(x=>x.id===id)) return
+      await commit(s=>{
+        const task = find(s.tasks,id)
+        linkTurn(task,turn)
+        if (task.unread) task.notifiedTurn = turn
+        const original = task.reviewOf && s.tasks.find(x=>x.id===task.reviewOf)
+        if (original?.unread) original.notifiedTurn = turn
+      })
     })
   }
   return { scope, context, finish, recordInput, recordReport, run: (a, caller) => serialize(() => act(a, caller)),

@@ -234,7 +234,7 @@ window.__ModuleLoader__.load({
     @keyframes dd-pulse{0%,70%,100%{opacity:.35}35%{opacity:1;transform:translateY(-2px)}}
     @keyframes dd-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
     .dd-space{container-type:inline-size}
-    @container(max-width:560px){.dd-message{max-width:82%}.dd-tools{flex-direction:column}.dd-top{padding:6px}.dd-top .dd-contact{max-width:47vw}.dd-rename button{padding:5px}.dd-contact .dd-hello img{width:39px;height:39px}.dd-top .dd-controls{gap:1px}.dd-rename input{width:95px}}
+    @container(max-width:560px){.dd-message{max-width:82%}.dd-tools{flex-direction:column}.dd-top{padding:6px}.dd-top .dd-contact{max-width:47vw}.dd-rename button{padding:5px}.dd-contact .dd-hello .dd-avatar{width:39px!important}.dd-top .dd-controls{gap:1px}.dd-rename input{width:95px}}
     @media(hover:none){.dd-tools{opacity:.8}}
     .dd-native [data-queue-dock],.dd-native [data-testid="todo-panel"]{display:none!important}
     .dd-waiting{display:grid;gap:5px;max-height:10em;overflow:auto}
@@ -283,7 +283,13 @@ window.__ModuleLoader__.load({
           return ()=>{live=false;clearTimeout(timer)}
         },[src])
         if(!src)return h('span',{'aria-hidden':true,style:{width:size,height:size,display:'grid',placeItems:'center',fontSize:size*.7}},'d')
-        return h('img',{src,width:size,height:size,alt:'',draggable:false,style:{flex:'none'}})
+        const mask='url("'+src+'")'
+        return h('span',{className:'dd-avatar',role:'presentation','aria-hidden':true,style:{
+          display:'inline-block',flex:'none',width:size,height:'auto',aspectRatio:'23.16 / 17.04',
+          backgroundColor:'var(--dsw-alias-label-primary)',color:'var(--dsw-alias-label-primary)',
+          WebkitMaskImage:mask,WebkitMaskRepeat:'no-repeat',WebkitMaskSize:'contain',WebkitMaskPosition:'center',
+          maskImage:mask,maskRepeat:'no-repeat',maskSize:'contain',maskPosition:'center'
+        }})
       }
       const row = (...children) => h('div', {className:'dd-row'}, ...children)
       const sub = text => h('span',{className:'dd-sub'},text)
@@ -326,10 +332,46 @@ window.__ModuleLoader__.load({
       const iconBtn = (icon,key,click,ref) => h('button',{className:'dd-quiet',type:'button',title:t(key),'aria-label':t(key),onClick:click,ref},glyph(icon))
       const count = n => n>0 ? h('span',{className:'dd-count'},n) : null
       const statusOf = (data,x) => data.pending.some(p=>p.task===x.id&&!p.report)?'undelivered':data.attention[x.id] || x.status
-      function TaskLink({task,flat=false}) {
-        const {data,detail} = R.useContext(Surface)
+      function TaskLink({task,flat=false,seen=false}) {
+        const {data,detail,read} = R.useContext(Surface)
         const state=statusOf(data,task)
-        return h('button',{className:'dd-item',type:'button',onClick:()=>detail(task.id)},
+        const ref=R.useRef(null)
+        R.useEffect(()=>{
+          const el=ref.current
+          if(!seen||!el||!read)return
+          let active=true,inView=false
+          const attempt=()=>{
+            if(!active||!inView||document.visibilityState!=='visible'||!document.hasFocus())return
+            if(el.closest('[hidden]'))return
+            if(el.closest('.dd-space')?.querySelector('.dd-panel-slot[data-overlay=true][data-open=true]'))return
+            active=false
+            Promise.resolve(read(task.id)).catch(()=>{})
+          }
+          const observer=new IntersectionObserver(entries=>{
+            for(const entry of entries){
+              inView=entry.isIntersecting
+              if(inView)attempt()
+            }
+          },{threshold:.5})
+          observer.observe(el)
+          // The embedded view can be revealed or covered without a viewport event.
+          const mutations=new MutationObserver(attempt)
+          const native=el.closest('.dd-native'),panel=el.closest('.dd-space')?.querySelector('.dd-panel-slot')
+          if(native)mutations.observe(native,{attributes:true,attributeFilter:['hidden']})
+          if(panel)mutations.observe(panel,{attributes:true,attributeFilter:['data-open','data-overlay']})
+          window.addEventListener('focus',attempt)
+          window.addEventListener('resize',attempt)
+          document.addEventListener('visibilitychange',attempt)
+          return ()=>{
+            active=false
+            observer.disconnect()
+            mutations.disconnect()
+            window.removeEventListener('focus',attempt)
+            window.removeEventListener('resize',attempt)
+            document.removeEventListener('visibilitychange',attempt)
+          }
+        },[seen,task.id,read])
+        return h('button',{ref,className:'dd-item',type:'button',onClick:()=>detail(task.id)},
           h('span',{className:'dd-dot','data-state':state,'data-new':!!task.unread}),
           grow(h('span',null,task.reviewOf?t('reviewOf')+' · ':'',task.title),
             sub(t(state)+(flat&&!task.progress&&state!=='waiting'?'':' · '+(task.status==='running'?task.progress||task.instruction:task.summary||task.instruction)))),
@@ -487,8 +529,12 @@ window.__ModuleLoader__.load({
           item.pending?h('small',{role:'status'},t('sending')):
             !item.streaming&&item.text&&h('div',{className:'dd-tools'},
               iconBtn('reply','reply',reply),iconBtn('copy','copyText',copy)),
-          related?.length>0&&h('div',{className:'dd-tail dd-ui','data-enter':tailEnter?'true':undefined},...related.map(task=>h('div',{key:task.id},
-            h(TaskLink,{task,flat:true}),...task.files.map(path=>h(OpenFile,{path,task,key:path})))) ))
+          related?.length>0&&h('div',{className:'dd-tail dd-ui','data-enter':tailEnter?'true':undefined},...related.map(task=>{
+            const noticeTurn=task.notifiedTurn===undefined?(task.turns||[]).at(-1):task.notifiedTurn
+            return h('div',{key:task.id},
+              h(TaskLink,{task,flat:true,seen:!!task.unread&&noticeTurn===item.turn}),
+              ...task.files.map(path=>h(OpenFile,{path,task,key:path})))
+          })))
       }
       function Pending({id,session,inbox}){
         const {fail}=R.useContext(Surface)
@@ -735,6 +781,7 @@ window.__ModuleLoader__.load({
       function Page({SessionProvider,renderSlot}) {
         const [data,set]=useState(null),[tab,show]=useState('board'),[filter,choose]=useState('')
         const [visible,setVisible]=useState(true),[motion,setMotion]=useState(false),[compact,narrow]=useState(false),[worker,inspect]=useState(()=>routeTo),[selected,selectTask]=useState('')
+        const reading=useRef(new Set())
         const [file,setFile]=useState(null)
         const [editing,editPlan]=useState(''),[error,fail]=useState(''),[notice,tell]=useState(''),[busy,lock]=useState(false)
         const [timing,when]=useState('once'),[confirm,ask]=useState('')
@@ -804,6 +851,11 @@ window.__ModuleLoader__.load({
           show(key);reveal(true);tell('');ask('');fail('');editPlan('');when('once')
         }
         const detail=id=>{selectTask(id);jump('task');call({action:'read',id}).then(refresh).catch(e=>fail(e.message))}
+        const markRead=id=>{
+          if(reading.current.has(id))return Promise.resolve()
+          reading.current.add(id)
+          return call({action:'read',id}).then(refresh).catch(e=>{fail(e.message);return refresh()}).finally(()=>reading.current.delete(id))
+        }
         const preview=(path,id)=>{setFile({path,id});jump('preview')}
         const open=id=>{inspect(id);if(compact)reveal(false)}
         const goMain=()=>{inspect('');if(compact)reveal(false)}
@@ -980,7 +1032,7 @@ window.__ModuleLoader__.load({
               tab!=='menu'&&iconBtn('more','menu',()=>jump('menu')),iconBtn(compact?'close':'panel','hide',()=>reveal(false),hideRef)),
             compact&&visible&&feedback,
             h('div',{className:'dd-scroll',key:tab+selected},content())))
-        return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview}},frame(
+        return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview,read:markRead}},frame(
           h('div',{className:'dd-center'},
             h('div',{className:'dd-ui'},
               active?h('header',{className:'dd-bar'},btn('main',goMain),
@@ -1082,15 +1134,13 @@ window.__ModuleLoader__.load({
           .dd-launch:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
           .dd-launch .dd-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
           .dd-launch .dd-glyph{flex:none;display:flex;align-items:center;justify-content:center;width:16px}
-          .dd-glyph img{max-width:none}
-          .dd-launch[data-wide=true] .dd-glyph img{width:18px;height:18px}
-          .dd-launch[data-wide=false] .dd-glyph img{width:20px;height:20px}
+          .dd-glyph .dd-avatar{max-width:none}
           .dd-launch[data-wide=false]{border:0;width:36px;height:36px;padding:0;justify-content:center}
           .dd-launch .dd-badge{margin-inline-start:auto;font-size:11px;line-height:17px;padding:0 5px;border-radius:12px;color:var(--dsw-alias-bg-base);background:var(--dsw-alias-label-primary)}
           @media(prefers-reduced-motion:no-preference){
             .dd-launch{transition:background-color var(--dd-normal) var(--dd-ease)}
             .dd-launch[data-motion=true] .dd-label,.dd-launch[data-motion=true] .dd-badge{animation:dd-side-in 160ms var(--dd-ease) backwards}
-            .dd-launch .dd-glyph img{transition:width 160ms var(--dd-ease),height 160ms var(--dd-ease)}
+            .dd-launch .dd-glyph .dd-avatar{transition:width 160ms var(--dd-ease),height 160ms var(--dd-ease)}
           }
           @keyframes dd-side-in{from{opacity:0;transform:translateX(-4px)}}
           `+(legacy.length?legacy.map(id=>'[data-row-key="session:'+id+'"]').join(',')+'{display:none!important}':'')),
