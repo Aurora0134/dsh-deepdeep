@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { createAssistant, initialState } from './host/assistant.js'
 import { installReplies } from './host/replies.js'
+import { searchMessages } from './host/search-messages.js'
 import { coordinator } from './host/coordinator.js'
 
 export const name = 'dsh-deepdeep'
@@ -20,14 +21,40 @@ function runtime(specifier) {
 
 // restrict() only masks inherited registrations. Filter the final lookup as well,
 // including tools offered directly on an agent after creation or preset changes.
-function coordinatorTools() {
+function coordinatorTools(lookups, webSearch) {
   const allowed = new Set(['ask_user_question', 'deepdeep', 'send_to_user'])
   let root
+  // Pin search to the definition offered by the standard preset at bind time.
+  // Each step must still resolve that same definition in the current scope.
+  const visible = tool => tool && (allowed.has(tool.name) || lookups.includes(tool) ||
+    (tool.name === 'web_search' && tool === webSearch))
   return {
     include(view) { root = view; return () => { root = undefined } },
-    get(name, scope) { return allowed.has(name) ? root?.get(name, scope) : undefined },
-    getAll(scope) { return (root?.getAll(scope) || []).filter(t => allowed.has(t.name)) }
+    get(name, scope) {
+      if (!allowed.has(name) && !lookups.some(tool => tool.name === name) && name !== 'web_search') return undefined
+      const tool = root?.get(name, scope)
+      return visible(tool) ? tool : undefined
+    },
+    getAll(scope) { return (root?.getAll(scope) || []).filter(visible) }
   }
+}
+
+function lookupTools(app, id, sessionQuery) {
+  const { defineTool } = runtime('@deepseek-ai/dsh-tools')
+  const field = description => ({ type: 'string', required: true, description })
+  return [
+    ['deepdeep_search_messages', 'Find up to six excerpts from visible user messages in this conversation when the host session search index is enabled.', { query: field('Text to find in earlier user messages.') }],
+    ['deepdeep_search_tasks', 'Find up to ten of your DeepDeep tasks by title or assignment.', { query: field('Words to find in the task title or assignment.') }],
+    ['deepdeep_read_task', 'Read the latest eight recorded milestones of one DeepDeep task.', { id: field('Exact DeepDeep task ID.') }]
+  ].map(([name, description, parameters]) => defineTool({
+    name, description, parameters, host: 'independent',
+    output: { schema: { type: 'json' }, render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }] },
+    execute(args, exec) {
+      if (exec.agent?.session.id !== id) throw new Error('Invalid caller')
+      if (name === 'deepdeep_search_messages') return searchMessages(sessionQuery, exec.agent.session, args.query, exec.signal)
+      return app.run({ ...args, action: name }, id)
+    }
+  }))
 }
 
 function tool(app, id, worker) {
@@ -170,11 +197,24 @@ export async function apply(ctx) {
     if (!agent || !role || bound.has(agent)) return
     const unregister = agent.ctx.tools.register(tool(app, id, role === 'worker'))
     // Keep assistant schedules visible in one place, including the pause control.
+    const lookups = role === 'main' ? lookupTools(app, id, ctx.sessionQuery) : []
+    const removeLookups = lookups.map(def => agent.ctx.tools.register(def))
+    let webSearch
+    if (role === 'main') {
+      const candidate = agent.ctx.tools.get('web_search', agent)
+      if (candidate) {
+        // Only inherited tools disappear under this mask. Reject an agent-local
+        // tool that was already shadowing the preset before this plugin bound.
+        const unmask = agent.ctx.tools.restrict({deny:['web_search']})
+        try { if (!agent.ctx.tools.get('web_search', agent)) webSearch = candidate }
+        finally { unmask() }
+      }
+    }
     const restore = agent.ctx.tools.restrict(role === 'main'
-      ? {allow:['ask_user_question']}
+      ? {allow:webSearch ? ['ask_user_question','web_search'] : ['ask_user_question']}
       : {deny:['schedule_create','schedule_edit']})
     const replies = role === 'main' ? installReplies(ctx, agent, runtime('@deepseek-ai/dsh-tools'), runtime('@deepseek-ai/dsh-llm')) : null
-    const filter = role === 'main' ? agent.ctx.tools.setHosts(coordinatorTools()) : null
+    const filter = role === 'main' ? agent.ctx.tools.setHosts(coordinatorTools(lookups, webSearch)) : null
     const prompt = agent.ctx.systemPrompt
     const sections = role === 'main' ? [
       prompt.section({ name: 'deployment:persona-prefix', order: prompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
@@ -185,6 +225,7 @@ export async function apply(ctx) {
       for (const dispose of sections) dispose()
       filter?.()
       replies?.()
+      for (const remove of removeLookups) remove()
       unregister()
       restore()
     })

@@ -177,6 +177,22 @@ export function createAssistant(io, saved = initialState()) {
   async function act(a, caller) {
     const role = caller === undefined ? 'owner' : scope(caller)
     if (!role || (role === 'worker' && !['deliver', 'question', 'progress'].includes(a.action))) throw new Error('Outside assistant scope')
+    if (a.action === 'deepdeep_search_tasks' || a.action === 'deepdeep_read_task') {
+      if (role !== 'main') throw new Error('Main session only')
+      if (a.action === 'deepdeep_read_task') {
+        const task = find(state.tasks, clean(a.id, 128))
+        return { id: task.id, title: task.title, status: task.status,
+          history: (task.history || []).slice(-8).map(({ at, status, note }) => ({ at, status, note: (note || '').slice(0, 400) })) }
+      }
+      const query = clean(a.query, 160).toLowerCase()
+      const results = []
+      for (let i = state.tasks.length - 1; i >= 0 && results.length < 10; i--) {
+        const task = state.tasks[i]
+        if ([task.title, task.instruction].some(value => value?.toLowerCase().includes(query)))
+          results.push({ id: task.id, title: task.title, space: task.space, status: task.status })
+      }
+      return results
+    }
     if (a.action === 'models') {
       if (role !== 'owner') throw new Error('Only the user can inspect model settings')
       return io.models({ policy: modelsOf(state), main: state.main })
