@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     }] }
     const strings = {
       zh: {
+        foldSidebar:'左侧会话栏', onEntry:'进入助理时收起', neverFold:'不自动收起',
         archive:'历史任务', original:'原始指令', taskCount:'个任务', clearMain:'清空主对话', clearTitle:'清空主对话？', dismiss:'取消',
         clearHint:'打开空白主对话，旧消息不再参与后续聊天。保留记忆、事项、任务、交付物、计划和设置。DSH 仍可能保留旧会话记录。',
         clearBusy:'主对话正在处理消息，请等回复和排队消息处理完再清空。', sent:'已送达', steer:'立即补充', withdraw:'撤回', queued:'等待发送', queueChanged:'这条消息已开始处理，请直接补充。', preview:'交付物预览', nextPage:'下一页', prevPage:'上一页', revealFile:'在文件夹中显示', noPreview:'无法预览该文件。可复制路径或在文件夹中查看。', detailError:'错误详情',
@@ -51,6 +52,7 @@ window.__ModuleLoader__.load({
         period:"。"
       },
       en: {
+        foldSidebar:'Left sidebar', onEntry:'Collapse on entry', neverFold:'Never collapse automatically',
         archive:'Past tasks', original:'Original request', taskCount:'tasks', clearMain:'Clear main chat', clearTitle:'Clear main chat?', dismiss:'Cancel',
         clearHint:'Start a blank chat without earlier messages. Memories, projects, tasks, files, schedules and settings stay in place. DSH may retain the old session.',
         clearBusy:'Wait for the current reply and queued messages to finish before clearing.', sent:'Delivered', steer:'Send now', withdraw:'Withdraw', queued:'Queued', queueChanged:'This message has already started. Send a follow-up instead.', preview:'Preview file', nextPage:'Next page', prevPage:'Previous page', revealFile:'Show in folder', noPreview:'Preview unavailable. Copy the path or reveal it in a folder.', detailError:'Error details',
@@ -617,7 +619,10 @@ window.__ModuleLoader__.load({
         const flight=bubble.cloneNode(true)
         flight.classList.add('dd-flight')
         flight.setAttribute('aria-hidden','true')
-        Object.assign(flight.style,{top:to.top+'px',right:(innerWidth-to.right)+'px',width:to.width+'px',height:to.height+'px',maxWidth:'none'})
+        // Only the shell changes width. Keep the final line breaks throughout
+        // the spring, including the frames that overshoot the destination.
+        flight.querySelector('.dd-plain').style.width=getComputedStyle(bubble.querySelector('.dd-plain')).width
+        Object.assign(flight.style,{top:to.top+'px',right:(innerWidth-to.right)+'px',width:to.width+'px',minWidth:to.width+'px',height:to.height+'px',maxWidth:'none'})
         feed.closest('.dd-native').append(flight)
         bubble.style.visibility='hidden'
         const transform='translate('+(from.right-to.right)+'px,'+(Math.min(from.top,from.bottom-to.height)-to.top)+'px)'
@@ -879,6 +884,39 @@ window.__ModuleLoader__.load({
           h('h2',{id:'dd-clear-title'},t('clearTitle')),h('p',null,t('clearHint')),
           row(btn('dismiss',cancel),h('button',{type:'button',className:'dd-danger',onClick:clear},t('clearMain'))))
       }
+      const sidebarKey=NS+'.sidebarMode'
+      function useSidebarMode(root){
+        const [mode,setMode]=useState(()=>{
+          try{return localStorage.getItem(sidebarKey)==='never'?'never':'on-entry'}
+          catch{return 'on-entry'}
+        })
+        R.useLayoutEffect(()=>{
+          if(mode==='never'||root.current.closest('[data-sidebar-collapsed]'))return
+          // DSH's root seat returns the live layout instance. Its regular
+          // toggle reopens at the default width, losing a custom width.
+          const layout=ctx.slots.entries('root').find(entry=>entry.children?.sidebar)?.store?.create()
+          const read=()=>layout?.getSnapshot().layoutInfo
+          const before=read()
+          if(!before||!layout.actions.setSidebar)return
+          ctx.get('layout').toggleSidebar()
+          const folded=read()
+          let automatic=true
+          const stop=layout.subscribe(()=>{
+            const next=read()
+            if(next.sidebar!==folded.sidebar||next.narrowExpanded!==folded.narrowExpanded)automatic=false
+          })
+          return ()=>{
+            stop()
+            if(!automatic)return
+            if(before.sidebar!==folded.sidebar)layout.actions.setSidebar(before.sidebar)
+            else if(before.narrowExpanded&&read().viewportWidth===before.viewportWidth)ctx.get('layout').toggleSidebar()
+          }
+        },[mode])
+        return [mode,value=>{
+          setMode(value)
+          try{localStorage.setItem(sidebarKey,value)}catch{/* Keep the choice for this visit. */}
+        }]
+      }
       function Page({SessionProvider,renderSlot}) {
         const [data,set]=useState(null),[tab,show]=useState('activity'),[filter,choose]=useState('')
         const [visible,setVisible]=useState(true),[motion,setMotion]=useState(false),[compact,narrow]=useState(false),[worker,inspect]=useState(()=>routeTo),[selected,selectTask]=useState('')
@@ -889,6 +927,7 @@ window.__ModuleLoader__.load({
         const [timing,when]=useState('once'),[confirm,ask]=useState('')
         const trail=useRef([]), refreshing=useRef(false), seq=useRef(0), revision=useRef(''), root=useRef(null), edit=useRef(null), mounted=useRef(false)
         const panelRef=useRef(null),expandRef=useRef(null),hideRef=useRef(null),visibleRef=useRef(visible),focusNext=useRef('')
+        const [sidebarMode,setSidebarMode]=useSidebarMode(root)
         visibleRef.current=visible
         const reveal=(next,animate=true)=>{
           setMotion(animate)
@@ -1111,6 +1150,8 @@ window.__ModuleLoader__.load({
             })}))
           if(tab==='profile')return h('section',null,
             form('profile','save',[field('name','name',data.name),field('style','style',data.style,'area',false)]),
+            h('article',null,h('label',null,t('foldSidebar'),select('foldSidebar',[
+              ['on-entry',t('onEntry')],['never',t('neverFold')]],sidebarMode,setSidebarMode))),
             h('article',null,h('label',null,t('reviewMode'),select('reviewMode',[
               ['auto',t('autoReview')],['manual',t('manualReview')]],data.manualReview?'manual':'auto',
               value=>run({action:'reviewMode',manual:value==='manual'}))),sub(t('manualHint'))))
