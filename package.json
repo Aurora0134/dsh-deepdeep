@@ -2,6 +2,11 @@
   "name": "dsh-deepdeep",
   "version": "0.6.0",
   "description": "A persistent personal assistant for DeepSeek Harness with delegated sessions, follow-ups and project memory.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aurora0134/dsh-deepdeep.git"
+  },
   "type": "module",
   "engines": {
     "dsh": "^0.3.0-rc.1"
@@ -21,6 +26,7 @@
     "cordis.patch.yml",
     "icon.svg",
     "README.md",
+    "LICENSE",
     "THIRD-PARTY-NOTICES.md"
   ],
   "dsh": {

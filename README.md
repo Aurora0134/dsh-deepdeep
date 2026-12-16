@@ -1,12 +1,12 @@
 # deepdeep
 
-deepdeep 是 DeepSeek Harness 的 Cordis 个人助理插件。你在一个长期对话里交办工作，随时补充要求，回来接收结果。每个执行任务和独立复核各用一个隔离的 DSH 会话，沿用标准工具与审批机制。工作台把同一事项下的任务、材料和决定放在一起。
+deepdeep 是为 [DeepSeek Harness](https://www.deepseek.com/zh/harness/)（DSH）独立开发的第三方 Cordis 个人助理插件。你在一个长期对话里交办工作，随时补充要求，回来接收结果。每个执行任务和独立复核各用一个隔离的 DSH 会话，沿用标准工具与审批机制。工作台把同一事项下的任务、材料和决定放在一起。
 
 ## 开始使用
 
-在支持 Cordis 的 DSH 中配置能调用工具的模型。插件在 DSH 0.3.0-rc.2 的 Web 组合上验证过，不需要单独配置模型密钥或运行构建步骤。
+在支持 Cordis 的 DSH 中配置能调用工具的模型。插件已在 DSH 0.3.0-rc.2 和 0.3.0-rc.3 的 Web 界面验证过，不需要单独配置模型密钥或运行构建步骤。
 
-1. 获取仓库，通过 DSH 插件管理页添加本地插件，选择包含 `package.json` 的仓库根目录。DSH 会链接本地包，请保留该目录。已安装的用户更新后重启宿主即可，沿用原来的主对话和存储域。
+1. 克隆本仓库，或在 GitHub 选择 **Code → Download ZIP** 并解压。通过 DSH 插件管理页添加本地插件，选择包含 `package.json` 的仓库根目录。DSH 会链接本地包，请保留该目录。已安装的用户更新后重启宿主即可，沿用原来的主对话和存储域。
 2. 在展开的侧栏中，点 **插件** 上方的鲸鱼图标。默认名称为 **deepdeep**。首次进入会建立主会话。点对话顶部的名字可以直接改名，侧栏和工作台同步更新。主对话输入框使用 DSH 的附件和消息发送功能，模型在 **助理设置 → 模型** 中选择。任务对话仍可在输入框选择该任务使用的模型。空白对话中的建议只填入草稿，发送前可以修改。
 3. 试着说“帮我梳理这个工作区的文档，单独列出缺少示例的部分。先给我清单，暂时别改文件。”如果有多个工作区，请指明目标。对话中的分派、核对和汇报由所选模型根据指令执行。
 4. 可以接着说“补充一条，按新用户最容易卡住的地方排序”。点任务卡片查看进度，点顶部头像打开「我的事项」。收起工作台后，可从顶部重新展开。窄窗口下工作台覆盖在对话上方。
@@ -49,8 +49,8 @@ deepdeep 是 DeepSeek Harness 的 Cordis 个人助理插件。你在一个长期
 
 本插件不提供云端电脑、退出后常驻服务或邮箱、日历、通讯平台等外部账户连接。设计参考 [MiniMax Code 的 Bunny](https://github.com/MiniMax-AI/minimax-code) 和 [OpenAI 的 Dot 使用说明](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot)，独立实现，不附带两者的代码、角色资产或提示词。
 
-## 图标署名与许可
+## 许可与署名
 
-[图标](icon.svg)使用 DeepSeek 官方鲸鱼标志的矢量轮廓，取自 DSH 客户端品牌组件 `@deepseek-ai/dsh-client-ui-primitives`（FishLogo）。图标为单一路径剪影，侧栏、对话和工作台按当前界面文字颜色着色，并随显示尺寸直接缩放。
+DeepDeep 的自有代码采用 [MIT 许可证](LICENSE)。
 
-鲸鱼标志的著作权归 DeepSeek 所有，随 `@deepseek-ai/dsh-client-ui-primitives` 以 MIT 许可提供（Copyright (c) 2026 DeepSeek）。本项目仅将该轮廓作为插件图标引用，不主张其著作权。DeepSeek 名称与鲸鱼标志是其商标，二次分发或商用前请自行确认商标使用条件。
+[插件图标](icon.svg)的鲸鱼轮廓取自 DeepSeek Harness 的 FishLogo 组件，版权归 DeepSeek 所有。图标调整了尺寸和配色，原始版权声明及 MIT 许可全文见[第三方许可](THIRD-PARTY-NOTICES.md)。本插件由社区独立维护，与 DeepSeek 官方无隶属关系。
