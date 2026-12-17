@@ -104,7 +104,7 @@ export async function apply(ctx) {
     provider: z.string().min(1), model: z.string().min(1), reasoningEffort: z.string().min(1).optional()
   })
   const schema = z.object({
-    name: z.string(), style: z.string(), manualReview: z.boolean().optional(), main: z.string().nullable(), paused: z.boolean(),
+    name: z.string(), style: z.string(), main: z.string().nullable(), paused: z.boolean(),
     legacyThrough: z.number().int().nonnegative().optional(),
     models: z.object({ assistant: modelSelectionSchema.nullable(), task: modelSelectionSchema.nullable() }).optional(),
     spaces: z.array(z.json()), tasks: z.array(z.json()), memories: z.array(z.json()),

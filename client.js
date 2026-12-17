@@ -18,20 +18,20 @@ window.__ModuleLoader__.load({
         mySpaces:'我的事项', pinned:'置顶', idle:'暂无动态', earlier:'更早', fewer:'收起', moreSpaces:'显示更多事项',
         pin:'置顶事项', unpin:'取消置顶', fold:'收起事项', unfold:'展开事项', search:'搜索事项', closeSearch:'关闭搜索',
         searchHint:'搜索事项名称或目标', noMatches:'没有匹配的事项', progressTitle:'最新进展', materials:'资料', tasks:'任务',
-        noTasks:'暂无任务', noFiles:'暂无资料', waitingReview:'待你验收', respond:'答复', noUpdate:'暂无进展', unread:'未读', readMore:'展开全文', justNow:'刚刚',
+        noTasks:'暂无任务', noFiles:'暂无资料', respond:'答复', noUpdate:'暂无进展', unread:'未读', readMore:'展开全文', justNow:'刚刚',
         clearHint:'打开空白主对话，旧消息不再参与后续聊天。保留记忆、事项、任务、交付物、计划和设置。DSH 仍可能保留旧会话记录。',
         clearBusy:'主对话正在处理消息，请等回复和排队消息处理完再清空。', sent:'已送达', steer:'立即补充', withdraw:'撤回', queued:'等待发送', queueChanged:'这条消息已开始处理，请直接补充。', preview:'交付物预览', nextPage:'下一页', prevPage:'上一页', revealFile:'在文件夹中显示', noPreview:'无法预览该文件。可复制路径或在文件夹中查看。', detailError:'错误详情',
         rename:'修改名字', older:'查看更早的消息', today:'今天', yesterday:'昨天', typing:'正在回复', sending:'发送中…', latest:'回到最新消息',
         interrupted:'本次回复已中断，可以继续发送消息。', length:'本次回复达到长度限制。', reply:'引用回复', copyText:'复制', code:'代码',
         unwrap:'取消换行', wrap:'自动换行', footnotes:'脚注', picture:'图片', openFailed:'无法打开文件，可在任务详情复制路径。', message:'发送消息',
-        approval:"待审批", manualReview:"由我验收", autoReview:"允许助理核对后验收", reviewMode:"结果验收",
-        manualHint:"切换后只影响后续验收。任务执行权限和审批仍由 DSH 管理。", moreTasks:"查看全部任务", question:"等待答复", other:"待处理", undelivered:"尚未投递", title:"个人助理", activity:"活动",
+        approval:"待审批",
+        moreTasks:"查看全部任务", question:"等待答复", other:"待处理", undelivered:"尚未投递", title:"个人助理", activity:"活动",
         spaces:"事项", files:"交付物", plans:"定时跟进", memories:"记忆", profile:"偏好", pauseAll:"暂停跟进", resumeAll:"恢复跟进",
         pausedHint:"跟进已暂停。已派出的任务仍会运行，可在详情里单独暂停。", name:"助理名称", style:"身份和协作偏好", save:"保存",
         spaceTitle:"事项名称", goal:"希望达成什么？", brief:"进展、决定和下一步", workspace:"关联工作区", none:"默认工作目录",
         global:"通用记忆", taskTitle:"任务名称", instruction:"交办内容和验收标准", delegate:"委派任务", newTask:"新任务", running:"执行中",
-        paused:"已暂停", waiting:"等你决定", review:"待核对", failed:"需要处理", cancelled:"已取消", accepted:"已验收", accept:"验收通过",
-        verify:"独立复核", pause:"暂停", cancel:"取消任务", continue:"继续", feedback:"补充要求或答复", history:"时间线",
+        paused:"已暂停", waiting:"等你决定", review:"待核对", failed:"需要处理", cancelled:"已取消", accepted:"已验收",
+        pause:"暂停", cancel:"取消任务", continue:"继续", feedback:"补充要求或答复", history:"时间线",
         reviewOf:"复核", create:"添加", note:"需要记住什么？", forget:"忘记", delete:"删除", confirm:"确认操作", back:"返回",
         pending:"消息暂未送达", retry:"重试", when:"执行时间", daily:"每天", once:"单次", scheduleHint:"以本机时区设置。定时投递需要 DSH 在运行。",
         planTitle:"跟进名称", follow:"到时要做什么？", active:"进行中", ended:"已结束", missing:"已移除", start:"恢复", loading:"正在读取…",
@@ -61,14 +61,13 @@ window.__ModuleLoader__.load({
         mySpaces:'My spaces', pinned:'Pinned', idle:'No recent activity', earlier:'Earlier', fewer:'Show less', moreSpaces:'Show more spaces',
         pin:'Pin space', unpin:'Unpin space', fold:'Collapse space', unfold:'Expand space', search:'Search spaces', closeSearch:'Close search',
         searchHint:'Search titles and goals', noMatches:'No matching spaces', progressTitle:'Latest progress', materials:'Files', tasks:'Tasks',
-        noTasks:'No tasks yet', noFiles:'No files yet', waitingReview:'Needs your review', respond:'Reply', noUpdate:'No updates yet', unread:'Unread', readMore:'Show more', justNow:'Just now',
+        noTasks:'No tasks yet', noFiles:'No files yet', respond:'Reply', noUpdate:'No updates yet', unread:'Unread', readMore:'Show more', justNow:'Just now',
         clearHint:'Start a blank chat without earlier messages. Memories, projects, tasks, files, schedules and settings stay in place. DSH may retain the old session.',
         clearBusy:'Wait for the current reply and queued messages to finish before clearing.', sent:'Delivered', steer:'Send now', withdraw:'Withdraw', queued:'Queued', queueChanged:'This message has already started. Send a follow-up instead.', preview:'Preview file', nextPage:'Next page', prevPage:'Previous page', revealFile:'Show in folder', noPreview:'Preview unavailable. Copy the path or reveal it in a folder.', detailError:'Error details',
         rename:'Change name', older:'Earlier messages', today:'Today', yesterday:'Yesterday', typing:'Typing', sending:'Sending…', latest:'Latest messages',
         interrupted:'Reply interrupted. You can send another message.', length:'Reply length limit reached.', reply:'Quote reply', copyText:'Copy', code:'Code',
         unwrap:'Unwrap', wrap:'Wrap', footnotes:'Footnotes', picture:'Image', openFailed:'Could not open file. Copy its path in task details.', message:'Message',
-        manualReview:"I’ll accept results", autoReview:"Assistant may accept after checking", reviewMode:"Acceptance",
-        manualHint:"This affects future acceptance only. Harness controls permissions and approvals.", moreTasks:"All tasks", approval:"Needs approval", question:"Needs a reply", other:"Needs input", undelivered:"Not delivered",
+        moreTasks:"All tasks", approval:"Needs approval", question:"Needs a reply", other:"Needs input", undelivered:"Not delivered",
         title:"Personal assistant", activity:"Activity", spaces:"Spaces", files:"Deliverables",
         plans:"Follow-ups", memories:"Memory", profile:"Preferences", pauseAll:"Pause follow-ups", resumeAll:"Resume follow-ups",
         pausedHint:"Follow-ups paused. Running assignments continue until paused individually.",
@@ -77,7 +76,7 @@ window.__ModuleLoader__.load({
         global:"Global memory", taskTitle:"Task title", instruction:"Assignment and acceptance criteria",
         delegate:"Delegate", newTask:"New task", running:"Running", paused:"Paused", waiting:"Needs input",
         review:"Ready for review", failed:"Needs attention", cancelled:"Cancelled", accepted:"Accepted",
-        accept:"Accept", verify:"Independent check", pause:"Pause", cancel:"Cancel task",
+        pause:"Pause", cancel:"Cancel task",
         continue:"Continue", feedback:"Instructions or reply", history:"Timeline", reviewOf:"Review", create:"Add",
         note:"What should I remember?", forget:"Forget", delete:"Delete", confirm:"Confirm", back:"Back",
         pending:"Messages not delivered", retry:"Retry", when:"When", daily:"Daily",
@@ -165,6 +164,8 @@ window.__ModuleLoader__.load({
     .dd-ui .dd-item{display:flex;justify-content:flex-start;width:100%;gap:10px;padding:10px 9px;background:transparent;min-width:0}
     .dd-item .dd-grow{display:grid;gap:4px;text-align:start}
     .dd-item .dd-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dd-task-actions{display:flex;gap:5px;min-width:0}
+    .dd-ui .dd-task-actions>button{min-width:0;padding-inline:6px;text-align:center;overflow-wrap:anywhere;text-wrap:balance}
     .dd-panel .dd-bar{min-height:60px;gap:4px;padding-inline:18px 14px}
     .dd-panel .dd-bar h2{font-size:17px;margin-inline-start:5px}
     .dd-panel .dd-search{margin:0 0 8px}
@@ -1014,7 +1015,6 @@ window.__ModuleLoader__.load({
             const failedCheck=task.status==='review'&&checks[0]?.status==='failed'&&checks[0].updated>=task.updated
             const target=check||(failedCheck?checks[0]:task)
             let state=statusOf(data,target)
-            if(state==='review'&&data.manualReview)state='waitingReview'
             if(check&&state==='running')state='reviewing'
             const needs=!['running','reviewing','review','accepted','cancelled','paused'].includes(state)
             rows.push({task,target,state,needs,unread:task.unread||checks.some(x=>x.unread),
@@ -1203,7 +1203,6 @@ window.__ModuleLoader__.load({
         function taskView(x) {
           if(!x)return empty()
           const review=tasks.filter(r=>r.reviewOf===x.id)
-          const inReview=review.some(checking)
           const accepted=x.status==='accepted'
           const active=!accepted&&x.status!=='cancelled'
           const blocked=!!attention[x.id]
@@ -1214,12 +1213,12 @@ window.__ModuleLoader__.load({
               spaceName(x.space),glyph('next',12))),h('span',{className:'dd-tag'},t(statusOf(data,x)))),
               h('h2',null,x.reviewOf?t('reviewOf')+' · ':'',x.title),
               latest&&h('div',{className:'dd-result'},h(MarkdownText,{text:latest,streaming:false,labels})),
-              row(x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>open(x.id),blocked),btn('followTask',()=>insert(reference(x)))),
-              ...x.files.map(fileRow(x)),row(
+              h('div',{className:'dd-task-actions'},
+                x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>open(x.id),blocked),
+                btn('followTask',()=>insert(reference(x))),
                 x.status==='running'&&btn('pause',()=>run({action:'pause',id:x.id})),
-                x.status==='review'&&!x.reviewOf&&btn(inReview?'reviewing':'verify',()=>run({action:'verify',id:x.id},r=>detail(r.id)),false,paused||busy||inReview),
-                x.status==='review'&&btn('accept',()=>run({action:'accept',id:x.id}),true,inReview||busy),
-                active&&remove('cancel','cancel',x.id))),
+                active&&remove('cancel','cancel',x.id)),
+              ...x.files.map(fileRow(x))),
             !blocked&&!paused&&(active||accepted)&&h('details',{className:'dd-add',key:prompt},
               h('summary',null,t(prompt)),form(accepted?'revise':'continue','submit',[
                 h('textarea',{name:'text',required:true,'aria-label':t(prompt)})],a=>({...a,id:x.id}),(_,el)=>el.reset())),
@@ -1368,10 +1367,7 @@ window.__ModuleLoader__.load({
           if(tab==='profile')return h('section',null,
             form('profile','save',[field('name','name',data.name),field('style','style',data.style,'area',false)]),
             h('article',null,h('label',null,t('foldSidebar'),select('foldSidebar',[
-              ['on-entry',t('onEntry')],['never',t('neverFold')]],sidebarMode,setSidebarMode))),
-            h('article',null,h('label',null,t('reviewMode'),select('reviewMode',[
-              ['auto',t('autoReview')],['manual',t('manualReview')]],data.manualReview?'manual':'auto',
-              value=>run({action:'reviewMode',manual:value==='manual'}))),sub(t('manualHint'))))
+              ['on-entry',t('onEntry')],['never',t('neverFold')]],sidebarMode,setSidebarMode))))
           if(tab==='memories')return h('section',null,sub(t('reminder')),
             form('remember','create',[scope(),field('text','note','','area')],a=>a,(_,el)=>el.reset()),
             ...[...suggestions,...memories.filter(x=>!x.suggested).reverse()].map(x=>h('article',{key:x.id},

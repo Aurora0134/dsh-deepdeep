@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 export function initialState() {
-  return { name: 'deepdeep', style: '', manualReview: false, main: null, legacyThrough: 0, paused: false,
+  return { name: 'deepdeep', style: '', main: null, legacyThrough: 0, paused: false,
     models: { assistant: null, task: null }, spaces: [], tasks: [], memories: [], plans: [], outbox: [] }
 }
 
@@ -30,6 +30,7 @@ const summaryOf = events => {
 
 export function createAssistant(io, saved = initialState()) {
   let state = { ...saved, models: saved.models || { assistant: null, task: null } }
+  delete state.manualReview
   let revision = randomUUID()
   let chain = Promise.resolve()
   let closed = false
@@ -58,7 +59,7 @@ export function createAssistant(io, saved = initialState()) {
     const worker = state.tasks.find(t => t.id === id)
     const spaces = state.spaces.filter(s => !worker || worker.space === s.id)
     const memory = state.memories.filter(m => !m.suggested && (!m.space || m.space === worker?.space))
-    const data = { name: state.name, style: state.style, paused: state.paused, manualReview: !!state.manualReview,
+    const data = { name: state.name, style: state.style, paused: state.paused,
       spaces: spaces.slice(-12).map(({id,title,goal,workspace,brief}) => ({id,title,goal,workspace,brief:brief.slice(0,600)})),
       memory: memory.slice(-16).map(m => m.text.slice(0, 340)),
       recent: worker ? [] : state.tasks.filter(t => t.status === 'accepted').sort((a,b)=>b.updated-a.updated)
@@ -277,10 +278,6 @@ export function createAssistant(io, saved = initialState()) {
       })
       return { id:a.id }
     }
-    if (role==='owner' && a.action==='reviewMode') {
-      await commit(s=>{s.manualReview=a.manual===true})
-      return {manual:state.manualReview}
-    }
     if (a.action === 'profile') {
       const name = clean(a.name, 40)
       const style = a.style === undefined ? state.style : a.style ? clean(a.style, 1200) : ''
@@ -400,7 +397,6 @@ export function createAssistant(io, saved = initialState()) {
       case 'accept':
         if (task.status !== 'review') throw new Error('No result to review')
         if (state.tasks.some(t => t.reviewOf === id && ['running','waiting','paused'].includes(t.status))) throw new Error('Review in progress')
-        if (role === 'main' && state.manualReview) throw new Error('The user will accept results in the workbench')
         if (role === 'main' && !a.text?.trim()) throw new Error('Supply verification evidence before accepting')
         await commit(s => {
           const t=find(s.tasks,id)
