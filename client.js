@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     }] }
     const strings = {
       zh: {
+        ambiguousFile:'有多个同名文件，请从任务的交付物中选择。', openFile:'用默认应用打开',
         foldSidebar:'左侧会话栏', onEntry:'进入助理时收起', neverFold:'不自动收起',
         archive:'已结束任务', original:'原始指令', clearMain:'清空主对话', clearTitle:'清空主对话？', dismiss:'取消',
         mySpaces:'我的事项', pinned:'置顶', idle:'暂无动态', earlier:'更早', fewer:'收起', moreSpaces:'显示更多事项',
@@ -56,6 +57,7 @@ window.__ModuleLoader__.load({
         period:"。"
       },
       en: {
+        ambiguousFile:'Several files share this name. Choose one from the task files.', openFile:'Open in default app',
         foldSidebar:'Left sidebar', onEntry:'Collapse on entry', neverFold:'Never collapse automatically',
         archive:'Ended tasks', original:'Original request', clearMain:'Clear main chat', clearTitle:'Clear main chat?', dismiss:'Cancel',
         mySpaces:'My spaces', pinned:'Pinned', idle:'No recent activity', earlier:'Earlier', fewer:'Show less', moreSpaces:'Show more spaces',
@@ -389,7 +391,7 @@ window.__ModuleLoader__.load({
         ...(change ? {value,onChange:e=>change(e.target.value)} : {defaultValue:value})},
         choices.map(([id,text])=>h('option',{key:id,value:id},text)))
       const R = require('react')
-      const {MarkdownText}=require('@deepseek-ai/dsh-client-ui-primitives')
+      const {MarkdownText,MarkdownDelegateProvider}=require('@deepseek-ai/dsh-client-ui-primitives')
       const Surface = R.createContext(null)
       function Reveal({open,children}){
         const [mounted,setMounted]=useState(open)
@@ -555,6 +557,35 @@ window.__ModuleLoader__.load({
         return url?h('img',{src:url,alt:t('picture'),loading:'lazy'}):
           h('span',{className:'dd-inline-file'},glyph('file',15),file.attachment?.name||file.value?.name||t('picture'))
       }
+      // A file belongs to its worker's workspace, even in a main-chat bubble.
+      function FileMarkdown({text,tasks,id}){
+        const {preview,fail}=R.useContext(Surface)
+        const links=R.useMemo(()=>{
+          const files=new Map()
+          for(const task of tasks||[])for(const path of task.files){
+            const key=path.replaceAll('\\','/')
+            const file={path,id:task.id}
+            files.set(key,file)
+            const name=key.split('/').pop()
+            if(!files.has(name))files.set(name,file)
+            else if(files.get(name)?.path!==path)files.set(name,null)
+          }
+          const lookup=value=>files.get(value.replaceAll('\\','/').replace(/^\.\//,''))
+          return {
+            resolve(value){
+              const file=lookup(value)
+              if(file)return {title:file.path,label:value,open:()=>preview(file.path,file.id)}
+            },
+            open(path,options){
+              const file=lookup(path)
+              if(file===null)return fail(t('ambiguousFile'))
+              preview(file?.path||path,file?.id||(tasks?.length===1?tasks[0].id:id),options?.line)
+            }
+          }
+        },[tasks,id,preview,fail])
+        return h(MarkdownDelegateProvider,{openFile:links.open},
+          h(MarkdownText,{text,streaming:false,labels,fileMentions:links}))
+      }
       function OpenFile({path,task}){
         const {preview}=R.useContext(Surface)
         return h('button',{type:'button',className:'dd-attachment',title:path,onClick:()=>preview(path,task.id)},
@@ -562,7 +593,7 @@ window.__ModuleLoader__.load({
       }
       function FilePreview({file,copy,fail}){
         const {path,id}=file
-        const [page,setPage]=useState(null),[offsets,setOffsets]=useState([1]),[desktop,setDesktop]=useState(false)
+        const [page,setPage]=useState(null),[offsets,setOffsets]=useState(file.line>1?[1,file.line]:[1]),[desktop,setDesktop]=useState(false)
         const offset=offsets.at(-1)
         useEffect(()=>{
           let live=true
@@ -586,12 +617,19 @@ window.__ModuleLoader__.load({
           })()
           return ()=>{live=false}
         },[])
-        const reveal=async()=>{
-          try{if((await ctx.get('remote.desktopFiles').open({path,action:'reveal'})).ok)return}catch{}
+        const desktopAction=async reveal=>{
+          try{
+            const stat=await ctx.get('remote.workspaceFiles').stat(id,path)
+            if(stat.ok){
+              const request={path:stat.value.absolutePath}
+              if(reveal)request.action='reveal'
+              if((await ctx.get('remote.desktopFiles').open(request)).ok)return
+            }
+          }catch{}
           fail(t('openFailed'))
         }
-        return h('article',null,h('h2',null,path.split(/[\\/]/).pop()),sub(path),
-          row(copy(path),desktop&&btn('revealFile',reveal)),
+        return h('article',null,h('h2',null,path.split(/[\\/]/).pop()),sub(page?.absolutePath||path),
+          row(copy(page?.absolutePath||path),desktop&&btn('openFile',()=>desktopAction(false)),desktop&&btn('revealFile',()=>desktopAction(true))),
           page?h('pre',{className:'dd-code'},page.text):sub(t(page===null?'loading':'noPreview')),
           row(offsets.length>1&&btn('prevPage',()=>setOffsets(offsets.slice(0,-1))),
             page&&!page.eof&&page.lines>0&&btn('nextPage',()=>setOffsets([...offsets,offset+page.lines]))))
@@ -605,11 +643,10 @@ window.__ModuleLoader__.load({
       }
       const labels={code:{copyLabel:t('copyText'),copiedLabel:t('copied'),toolbarLabels:{
         codeLabel:t('code'),wrapLabel:t('wrap'),unwrapLabel:t('unwrap')}},footnotes:t('footnotes')}
-      function Bubble({item,id,actions,related,enter=false,tailEnter=false}) {
+      function Bubble({item,id,actions,renderFactorySlot,related,cards,enter=false,tailEnter=false}) {
         const {fail,tell}=R.useContext(Surface)
         const reply=()=>{
-          const excerpt=item.text.slice(0,350).replace(/\n/g,'\n> ')
-          if(!actions.insertText('> '+excerpt+(item.text.length>350?'…':'')+'\n\n',actions.captureInsertion()))fail(t('errorDraft'))
+          if(!actions.insertQuote?.(item.text))fail(t('errorDraft'))
         }
         const copy=async()=>{
           try{await navigator.clipboard.writeText(item.text);tell(t('copied'))}
@@ -620,20 +657,20 @@ window.__ModuleLoader__.load({
         return h('div',{className:'dd-message','data-from':item.mine?'me':'agent','data-enter':enter?'true':undefined},
           h('div',{className:'dd-bubble'},
             item.files?.map((file,i)=>h(Preview,{key:i,id,file})),
-            item.mine?h('div',{className:'dd-plain'},item.text):
-              h(MarkdownText,{text:item.text,streaming:false,labels})),
+            item.mine?h('div',{className:'dd-plain'},renderFactorySlot('conversation.user.text',{text:item.text,facts:{}})):
+              h(FileMarkdown,{text:item.text,tasks:related,id})),
           item.delivered&&h('span',{className:'dd-receipt',role:'status'},t('sent')),
           item.pending?h('small',{role:'status'},t('sending')):
             item.text&&h('div',{className:'dd-tools'},
               iconBtn('reply','reply',reply),iconBtn('copy','copyText',copy)),
-          related?.length>0&&h('div',{className:'dd-tail dd-ui','data-enter':tailEnter?'true':undefined},...related.map(task=>{
+          cards?.length>0&&h('div',{className:'dd-tail dd-ui','data-enter':tailEnter?'true':undefined},...cards.map(task=>{
             const noticeTurn=task.notifiedTurn===undefined?(task.turns||[]).at(-1):task.notifiedTurn
             return h('div',{key:task.id},
               h(TaskLink,{task,flat:true,seen:!!task.unread&&noticeTurn===item.turn}),
               ...task.files.map(path=>h(OpenFile,{path,task,key:path})))
           })))
       }
-      function Pending({id,session,inbox}){
+      function Pending({id,session,inbox,renderFactorySlot}){
         const {fail}=R.useContext(Surface)
         const items=[]
         const seen=new Set(session.pendingSubmissions.filter(p=>p.placement==='transcript').map(p=>p.requestId))
@@ -658,7 +695,8 @@ window.__ModuleLoader__.load({
         }
         if(!items.length)return null
         return h('div',{className:'dd-waiting dd-ui'},...items.map(item=>h('div',{className:'dd-row',key:item.id||item.key},
-          sub(t('queued')),grow(h('span',{className:'dd-crumb'},item.text||t('files'))),
+          sub(t('queued')),grow(h('span',{className:'dd-crumb'},renderFactorySlot('conversation.user.text',{
+            text:item.text||t('files'),facts:{collapseWhitespace:true,trimWhitespace:true},ellipsis:true}))),
           item.canSteer&&btn('steer',()=>update(item.id,'steer')),
           item.id&&btn('withdraw',()=>update(item.id,'remove')))))
       }
@@ -692,19 +730,22 @@ window.__ModuleLoader__.load({
         move.oncancel=move.onfinish=()=>{flight.remove();bubble.style.visibility=''}
         return message
       }
-      function Views({useSession,useChat,useProjection,inputActions,sessionId}) {
+      function Views({useSession,useChat,useProjection,inputActions,sessionId,renderFactorySlot}) {
         const {data,fail}=R.useContext(Surface)
         const session=useSession(s=>s)
         const chat=useChat(s=>s.legacy)
         const inbox=useProjection('inbox')
         const rows=R.useMemo(()=>messages(chat,session,data.legacyThrough),[chat,session,data.legacyThrough])
-        const link=R.useMemo(()=>{
-          const byTurn=new Map()
-          for(const task of data.tasks)for(const turn of (task.turns||[]).slice(-1)){
-            if(!byTurn.has(turn))byTurn.set(turn,[])
-            byTurn.get(turn).push(task)
+        const {link,related}=R.useMemo(()=>{
+          const link=new Map(),related=new Map()
+          for(const task of data.tasks)for(const turn of task.turns||[]){
+            if(!related.has(turn))related.set(turn,[])
+            related.get(turn).push(task)
+            if(turn!==task.turns.at(-1))continue
+            if(!link.has(turn))link.set(turn,[])
+            link.get(turn).push(task)
           }
-          return byTurn
+          return {link,related}
         },[data.tasks])
         const snapshot=useRef(null),previous=snapshot.current,entering=new Set(previous?.entering||[]),tailEntering=new Set(previous?.tailEntering||[])
         if(previous){
@@ -812,10 +853,10 @@ window.__ModuleLoader__.load({
           session.hasMore&&h('button',{type:'button',className:'dd-older',disabled:session.loadingOlder,onClick:older},t('older')),
           ...rows.map((item,i)=>h(R.Fragment,{key:item.key},
             (!i||item.time-rows[i-1].time>15*60*1000)&&h('time',{className:'dd-clock',dateTime:new Date(item.time).toISOString()},clockLabel(item.time)),
-            h(Bubble,{item,id:sessionId,actions:inputActions,related:item.tail?link.get(item.turn):null,
+            h(Bubble,{item,id:sessionId,actions:inputActions,renderFactorySlot,related:related.get(item.turn),cards:item.tail?link.get(item.turn):null,
               enter:entering.has(item.key),tailEnter:tailEntering.has(item.key)}))),
           session.running&&!data.attention[sessionId]&&h('div',{className:'dd-typing',role:'status','aria-label':t('typing')},h('i'),h('i'),h('i')),
-          h(Pending,{id:sessionId,session,inbox}),
+          h(Pending,{id:sessionId,session,inbox,renderFactorySlot}),
           (session.openError||session.promptError)&&h('details',{className:'dd-failure',role:'alert'},
             h('summary',null,t(session.openError?'offline':'pending')+' · '+t('detailError')),
             session.openError?.message||session.promptError?.error?.message||t('offline')),
@@ -1058,12 +1099,12 @@ window.__ModuleLoader__.load({
         const panelRef=useRef(null),expandRef=useRef(null),hideRef=useRef(null),visibleRef=useRef(visible),focusNext=useRef('')
         const [sidebarMode,setSidebarMode]=useSidebarMode(root)
         visibleRef.current=visible
-        const reveal=(next,animate=true)=>{
+        const reveal=R.useCallback((next,animate=true)=>{
           setMotion(animate)
           if(next===visibleRef.current)return
           focusNext.current=next?'hide':panelRef.current?.contains(document.activeElement)?'expand':''
           setVisible(next)
-        }
+        },[])
         const revealImmediate=next=>{
           setMotion(false);focusNext.current='';setVisible(next)
         }
@@ -1117,14 +1158,14 @@ window.__ModuleLoader__.load({
         },[])
         useEffect(()=>{if(notice){const timer=setTimeout(()=>tell(''),3200);return ()=>clearTimeout(timer)}},[notice])
         const home=tab==='board'
-        const jump=(key,back=false)=>{
+        const jump=R.useCallback((key,back=false)=>{
           if(!back){
             if(key==='board'){trail.current=[];search(null)}
             else if(!(tab==='new'&&key==='spaces'||tab==='newTask'&&key==='task')&&(key!==tab||key==='task'))
               trail.current.push({tab,filter,selected,part,historyOpen,top:scroll.current?.scrollTop})
           }
           show(key);reveal(true);tell('');ask('');fail('');editPlan('');when('once')
-        }
+        },[tab,filter,selected,part,historyOpen,reveal])
         const openSpace=id=>{
           if(tab==='task'&&trail.current.at(-1)?.tab==='spaces'&&trail.current.at(-1).filter===id)return back()
           choose(id);switchPart('tasks');toggleHistory(false);jump('spaces')
@@ -1143,7 +1184,7 @@ window.__ModuleLoader__.load({
           reading.current.add(id)
           return call({action:'read',id}).then(refresh).catch(e=>{fail(e.message);return refresh()}).finally(()=>reading.current.delete(id))
         }
-        const preview=(path,id)=>{setFile({path,id});jump('preview')}
+        const preview=R.useCallback((path,id,line)=>{setFile({path,id,line});jump('preview')},[jump])
         const open=id=>{inspect(id);if(compact)reveal(false)}
         const goMain=()=>{inspect('');if(compact)reveal(false)}
         const run=async(input,after)=>{
@@ -1212,7 +1253,7 @@ window.__ModuleLoader__.load({
             h('article',null,row(grow(h('button',{type:'button',className:'dd-quiet',onClick:()=>openSpace(x.space)},
               spaceName(x.space),glyph('next',12))),h('span',{className:'dd-tag'},t(statusOf(data,x)))),
               h('h2',null,x.reviewOf?t('reviewOf')+' · ':'',x.title),
-              latest&&h('div',{className:'dd-result'},h(MarkdownText,{text:latest,streaming:false,labels})),
+              latest&&h('div',{className:'dd-result'},h(FileMarkdown,{text:latest,tasks:[x],id:x.id})),
               h('div',{className:'dd-task-actions'},
                 x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>open(x.id),blocked),
                 btn('followTask',()=>insert(reference(x))),
@@ -1349,7 +1390,7 @@ window.__ModuleLoader__.load({
         function content(){
           if(home)return board()
           if(tab==='models')return h(Models)
-          if(tab==='preview'&&file)return h(FilePreview,{file,key:file.id+file.path,copy,fail})
+          if(tab==='preview'&&file)return h(FilePreview,{file,key:JSON.stringify(file),copy,fail})
           if(tab==='new')return spaceForm()
           if(tab==='spaces')return spaceDetail(groups.get(filter))
           if(tab==='newTask')return form('dispatch','delegate',[field('title','taskTitle'),field('text','instruction','','area')],
