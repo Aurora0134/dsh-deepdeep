@@ -286,7 +286,6 @@ window.__ModuleLoader__.load({
     .dd-native[data-main=true] [data-slot='conversation.input.permission'],.dd-native[data-main=true] [data-slot='conversation.input.model']{display:none!important}
     .dd-feed{flex:1 0 auto;display:flex;flex-direction:column;width:min(860px,93%);margin:0 auto;gap:9px;padding:8px 0 16px;min-width:0;overflow-anchor:none;color:var(--ink)}
     .dd-feed .dd-welcome{width:100%;padding-top:12px}
-    .dd-feed>.dd-clock:first-child{margin-top:auto}
     .dd-clock,.dd-older,.dd-failure{align-self:center;margin:12px 0 6px;color:var(--muted);font-size:12px;line-height:1.6}
     .dd-failure{padding:9px 12px;border:1px solid var(--line);border-radius:14px;max-width:90%;overflow-wrap:anywhere}
     .dd-older,.dd-latest,.dd-tools button{cursor:pointer;border:none;background:none}
