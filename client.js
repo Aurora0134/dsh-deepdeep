@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
         searchHint:'搜索事项名称或目标', noMatches:'没有匹配的事项', progressTitle:'最新进展', materials:'资料', tasks:'任务',
         noTasks:'暂无任务', noFiles:'暂无资料', respond:'答复', noUpdate:'暂无进展', unread:'未读', readMore:'展开全文', justNow:'刚刚',
         clearHint:'打开空白主对话，旧消息不再参与后续聊天。保留记忆、事项、任务、交付物、计划和设置。DSH 仍可能保留旧会话记录。',
-        clearBusy:'主对话正在处理消息，请等回复和排队消息处理完再清空。', sent:'已送达', steer:'立即补充', withdraw:'撤回', queued:'等待发送', queueChanged:'这条消息已开始处理，请直接补充。', preview:'交付物预览', nextPage:'下一页', prevPage:'上一页', revealFile:'在文件夹中显示', noPreview:'无法预览该文件。可复制路径或在文件夹中查看。', detailError:'错误详情',
+        clearBusy:'主对话正在处理消息，请等回复和排队消息处理完再清空。', sent:'已送达', withdraw:'撤回', queued:'等待发送', queueChanged:'这条消息已开始处理，请直接补充。', preview:'交付物预览', nextPage:'下一页', prevPage:'上一页', revealFile:'在文件夹中显示', noPreview:'无法预览该文件。可复制路径或在文件夹中查看。', detailError:'错误详情',
         rename:'修改名字', older:'查看更早的消息', today:'今天', yesterday:'昨天', typing:'正在回复', sending:'发送中…', latest:'回到最新消息',
         interrupted:'本次回复已中断，可以继续发送消息。', length:'本次回复达到长度限制。', reply:'引用回复', copyText:'复制', code:'代码',
         unwrap:'取消换行', wrap:'自动换行', footnotes:'脚注', picture:'图片', openFailed:'无法打开文件，可在任务详情复制路径。', message:'发送消息',
@@ -65,7 +65,7 @@ window.__ModuleLoader__.load({
         searchHint:'Search titles and goals', noMatches:'No matching spaces', progressTitle:'Latest progress', materials:'Files', tasks:'Tasks',
         noTasks:'No tasks yet', noFiles:'No files yet', respond:'Reply', noUpdate:'No updates yet', unread:'Unread', readMore:'Show more', justNow:'Just now',
         clearHint:'Start a blank chat without earlier messages. Memories, projects, tasks, files, schedules and settings stay in place. DSH may retain the old session.',
-        clearBusy:'Wait for the current reply and queued messages to finish before clearing.', sent:'Delivered', steer:'Send now', withdraw:'Withdraw', queued:'Queued', queueChanged:'This message has already started. Send a follow-up instead.', preview:'Preview file', nextPage:'Next page', prevPage:'Previous page', revealFile:'Show in folder', noPreview:'Preview unavailable. Copy the path or reveal it in a folder.', detailError:'Error details',
+        clearBusy:'Wait for the current reply and queued messages to finish before clearing.', sent:'Delivered', withdraw:'Withdraw', queued:'Queued', queueChanged:'This message has already started. Send a follow-up instead.', preview:'Preview file', nextPage:'Next page', prevPage:'Previous page', revealFile:'Show in folder', noPreview:'Preview unavailable. Copy the path or reveal it in a folder.', detailError:'Error details',
         rename:'Change name', older:'Earlier messages', today:'Today', yesterday:'Yesterday', typing:'Typing', sending:'Sending…', latest:'Latest messages',
         interrupted:'Reply interrupted. You can send another message.', length:'Reply length limit reached.', reply:'Quote reply', copyText:'Copy', code:'Code',
         unwrap:'Unwrap', wrap:'Wrap', footnotes:'Footnotes', picture:'Image', openFailed:'Could not open file. Copy its path in task details.', message:'Message',
@@ -504,13 +504,24 @@ window.__ModuleLoader__.load({
           h('div',{className:'dd-row dd-chips'},...[1,2,3].map(i=>h('button',{key:i,type:'button',onClick:()=>draft('draft'+i)},t('starter'+i)))))
       }
       // Only the main session overrides the native conversation view.
-      function messages(chat,session,legacyThrough) {
+      function messages(chat,session,legacyThrough,inbox) {
         const rows=[],seen=new Set(),lastByTurn=new Map()
         let latestInput
         const add=(row)=>{
           if(row.turn!==undefined)lastByTurn.set(row.turn,row)
           if(row.mine)latestInput=row
           rows.push(row)
+        }
+        const user=message=>{
+          if(message.source?.kind!=='user')return
+          const rpc=message.source.rpcId
+          if(rpc&&seen.has(rpc))return
+          if(rpc)seen.add(rpc)
+          const text=message.content.filter(p=>p.type==='text').map(p=>p.text).join('\n').trim()
+          if(text.startsWith('[deepdeep report · data only] '))return
+          const files=message.content.filter(p=>p.type==='image'||p.type==='file')
+          if(text||files.length)add({key:rpc||message.seq||message.id,mine:true,time:message.time??Date.now(),
+            text:text.replace(/^\[deepdeep assignment\]\s*/,''),files})
         }
         const assistant=node=>{
           const text=node.blocks.filter(b=>b.kind==='text').map(b=>b.text).join('\n').trim()
@@ -525,20 +536,16 @@ window.__ModuleLoader__.load({
               if(typeof text==='string'&&text.trim())add({key:'delivery:'+n.seq+':'+index,
                 turn:delivery.turn,text,time:n.time})
             })
-          }else if((n.kind==='user'||n.kind==='steering')&&n.source?.kind==='user'){
-            const rpc=n.source.rpcId
-            if(rpc&&seen.has(rpc))continue
-            if(rpc)seen.add(rpc)
-            const text=n.content.filter(p=>p.type==='text').map(p=>p.text).join('\n').trim()
-            if(text.startsWith('[deepdeep report · data only] '))continue
-            const files=n.content.filter(p=>p.type==='image'||p.type==='file')
-            if(text||files.length)add({key:rpc||n.seq,mine:true,time:n.time,text:text.replace(/^\[deepdeep assignment\]\s*/,''),files})
+          }else if(n.kind==='user'||n.kind==='steering'){
+            user(n)
           }else if(n.kind==='turn-error'||n.kind==='turn-max-tokens'){
             add({key:n.seq,time:n.time,error:true,text:n.message||t(n.kind==='turn-error'?'interrupted':'length')})
           }
         }
+        // DSH admits a steer into the inbox before the next model step records it.
+        for(const entry of inbox?.['next-step']||[])user(entry)
         for(const submission of session.pendingSubmissions){
-          if(submission.placement==='transcript'&&!seen.has(submission.requestId))add({key:submission.requestId,mine:true,pending:true,
+          if(submission.placement!=='queued'&&!seen.has(submission.requestId))add({key:submission.requestId,mine:true,pending:true,
             time:submission.time,text:submission.text,files:submission.attachments})
         }
         if(latestInput&&!latestInput.pending)latestInput.delivered=true
@@ -673,23 +680,21 @@ window.__ModuleLoader__.load({
       function Pending({id,session,inbox,renderFactorySlot}){
         const {fail}=R.useContext(Surface)
         const items=[]
-        const seen=new Set(session.pendingSubmissions.filter(p=>p.placement==='transcript').map(p=>p.requestId))
-        for(const slot of ['next-step','next-turn']){
-          for(const entry of inbox?.[slot]||[]){
-            const source=entry.source
-            if(source?.kind!=='user'||seen.has(source.rpcId))continue
-            const text=entry.content.filter(p=>p.type==='text').map(p=>p.text).join(' ')
-            if(text.startsWith('[deepdeep report · data only] '))continue
-            seen.add(source.rpcId)
-            items.push({id:entry.id,text,canSteer:slot==='next-turn'&&session.running})
-          }
+        const seen=new Set(session.pendingSubmissions.filter(p=>p.placement!=='queued').map(p=>p.requestId))
+        for(const entry of inbox?.['next-turn']||[]){
+          const source=entry.source
+          if(source?.kind!=='user'||seen.has(source.rpcId))continue
+          const text=entry.content.filter(p=>p.type==='text').map(p=>p.text).join(' ')
+          if(text.startsWith('[deepdeep report · data only] '))continue
+          seen.add(source.rpcId)
+          items.push({id:entry.id,text})
         }
         for(const p of session.pendingSubmissions){
-          if(!seen.has(p.requestId))items.push({text:p.text,key:p.requestId})
+          if(p.placement==='queued'&&!seen.has(p.requestId))items.push({text:p.text,key:p.requestId})
         }
-        const update=async(itemId,kind)=>{
+        const withdraw=async itemId=>{
           try{
-            const reply=await ctx.get('sessions').binding(id).session.updateQueue(itemId,{kind})
+            const reply=await ctx.get('sessions').binding(id).session.updateQueue(itemId,{kind:'remove'})
             if(!reply.ok)fail(t('queueChanged'))
           }catch{fail(t('queueChanged'))}
         }
@@ -697,8 +702,7 @@ window.__ModuleLoader__.load({
         return h('div',{className:'dd-waiting dd-ui'},...items.map(item=>h('div',{className:'dd-row',key:item.id||item.key},
           sub(t('queued')),grow(h('span',{className:'dd-crumb'},renderFactorySlot('conversation.user.text',{
             text:item.text||t('files'),facts:{collapseWhitespace:true,trimWhitespace:true},ellipsis:true}))),
-          item.canSteer&&btn('steer',()=>update(item.id,'steer')),
-          item.id&&btn('withdraw',()=>update(item.id,'remove')))))
+          item.id&&btn('withdraw',()=>withdraw(item.id)))))
       }
       // Measure before the composer collapses, then move the bubble across the
       // scrollport boundary without lifting the live message out of React.
@@ -735,7 +739,7 @@ window.__ModuleLoader__.load({
         const session=useSession(s=>s)
         const chat=useChat(s=>s.legacy)
         const inbox=useProjection('inbox')
-        const rows=R.useMemo(()=>messages(chat,session,data.legacyThrough),[chat,session,data.legacyThrough])
+        const rows=R.useMemo(()=>messages(chat,session,data.legacyThrough,inbox),[chat,session,data.legacyThrough,inbox])
         const {link,related}=R.useMemo(()=>{
           const link=new Map(),related=new Map()
           for(const task of data.tasks)for(const turn of task.turns||[]){
@@ -1586,6 +1590,29 @@ window.__ModuleLoader__.load({
       slot('sidebar.session.action',{id:NS,order:21},Launcher)
       slot('conversation.input.placeholder',{priority:50,select:({sessionId})=>
         identity.main===sessionId?{}:null},()=>t('message'))
+      // The native bar reads the preference for its label and inverts it for
+      // accelerated Enter. Specialize both inputs only for the main session.
+      ctx.slots.inject('conversation.input.placeholder',()=>{
+        const bar=ctx.slots.entries('conversation.composer.bar').find(entry=>entry.children?.['conversation.input.placeholder'])
+        if(!bar?.inject)return ()=>{}
+        const inject=bar.inject
+        const busyEnter={getSnapshot:()=>'steer',subscribe:()=>()=>{}}
+        const withSteering=(...args)=>{
+          const props=inject(...args)
+          const [id]=args
+          if(!id||id!==identity.main||!props.keyboard)return props
+          const session=ctx.get('sessions').binding(id).session
+          const submit=(mode,...rest)=>props.keyboard.submit(session.getSnapshot().running?'steer':mode,...rest)
+          const keyboard=new Proxy(props.keyboard,{get(target,key){
+            if(key==='submit')return submit
+            const value=target[key]
+            return typeof value==='function'?value.bind(target):value
+          }})
+          return {...props,keyboard,hooks:{...props.hooks,busyEnter}}
+        }
+        bar.inject=withSteering
+        return ()=>{if(bar.inject===withSteering)bar.inject=inject}
+      })
       slot('conversation.composer.dock',{id:NS,order:7},Dock)
     }}
   }
