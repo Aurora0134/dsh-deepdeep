@@ -14,7 +14,7 @@ window.__ModuleLoader__.load({
     const strings = {
       zh: {
         avatar:'更换头像',useAvatar:'设为助理头像',chooseAvatar:'选择图片',restoreAvatar:'恢复默认头像',
-        dropAvatar:'拖放或粘贴图片，也可以从本机选择。支持 PNG、JPEG、WebP 和 GIF 首帧，最大 12 MiB。',
+        avatarHint:'也可以直接粘贴图片。支持 PNG、JPEG、WebP 和 GIF 首帧，最大 12 MiB。',
         badAvatar:'无法读取图片，请检查格式和大小后重试。',avatarAuto:'允许助理自主更换头像',
         sideIcon:'侧栏图标',followAvatar:'跟随头像',cropIcon:'单独裁剪',whaleIcon:'默认鲸鱼',
         cropHint:'拖动图片调整位置，也可用方向键微调。',zoomAvatar:'头像缩放',zoomIcon:'侧栏缩放',
@@ -64,7 +64,7 @@ window.__ModuleLoader__.load({
       },
       en: {
         avatar:'Change avatar',useAvatar:'Set as assistant avatar',chooseAvatar:'Choose image',restoreAvatar:'Restore default avatar',
-        dropAvatar:'Drop, paste or choose a PNG, JPEG, WebP or GIF (first frame). Up to 12 MiB.',
+        avatarHint:'You can also paste an image. Supports PNG, JPEG, WebP and GIF (first frame), up to 12 MiB.',
         badAvatar:'Cannot load this image. Check the format and size.',avatarAuto:'Allow the assistant to change its own avatar',
         sideIcon:'Sidebar icon',followAvatar:'Match avatar',cropIcon:'Crop separately',whaleIcon:'Default whale',
         cropHint:'Drag the image or use arrow keys to reposition.',zoomAvatar:'Avatar zoom',zoomIcon:'Sidebar zoom',
@@ -308,7 +308,7 @@ window.__ModuleLoader__.load({
     .dd-ui .dd-crop .dd-shot:focus-visible{outline:2px solid var(--accent)}
     .dd-samples{display:flex;justify-content:space-evenly;gap:6px;align-items:end;text-align:center}
     .dd-samples>div{display:grid;justify-items:center;gap:6px}
-    .dd-ui .dd-drop{border:1px dashed var(--line);border-radius:14px;padding:14px;display:grid;justify-items:center;gap:8px;text-align:center}
+    .dd-avatar-picker{display:grid;justify-items:center;gap:8px;text-align:center}
     .dd-image-action{display:block;cursor:pointer;color:inherit;background:transparent;border:none;padding:0;text-align:start;font:inherit}
     .dd-image-action img{display:block}
     .dd-image-action span{font-size:12px;display:inline-flex;align-items:center;gap:5px}
@@ -614,16 +614,15 @@ window.__ModuleLoader__.load({
           crop,small:mode==='crop'?small||crop:undefined,upload:fresh?source.image:undefined},done)
         const icon=size=>mode==='whale'?h(Whale,{size}):h(Shot,{source,crop:mode==='crop'&&small||crop,size})
         const sample=(name,content)=>h('div',null,content,sub(t(name)))
-        const accept=e=>{
-          const file=(e.clipboardData||e.dataTransfer)?.files?.[0]
+        const paste=e=>{
+          const file=e.clipboardData?.files?.[0]
           if(file){e.preventDefault();e.stopPropagation();load(file)}
         }
-        return h('section',{className:'dd-edit-avatar',tabIndex:-1,ref:editor,onPaste:accept,
-          onDragOver:e=>e.preventDefault(),onDrop:accept},
-          h('div',{className:'dd-drop'},
+        return h('section',{className:'dd-edit-avatar',tabIndex:-1,ref:editor,onPaste:paste},
+          h('div',{className:'dd-avatar-picker'},
             h('input',{type:'file',hidden:true,accept:'image/png,image/jpeg,image/webp,image/gif',ref:picker,
               onChange:e=>{const file=e.target.files[0];e.target.value='';if(file)load(file)}}),
-            btn('chooseAvatar',()=>picker.current.click(),!source,busy),sub(t('dropAvatar'))),
+            btn('chooseAvatar',()=>picker.current.click(),!source,busy),sub(t('avatarHint'))),
           pending&&h('div',{role:'status'},t('loading')),error&&h('div',{role:'alert'},error),
           source&&h('article',null,
             h(Crop,{source,crop,change:reframe}),sub(t('cropHint')),
