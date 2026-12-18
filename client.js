@@ -13,6 +13,12 @@ window.__ModuleLoader__.load({
     }] }
     const strings = {
       zh: {
+        avatar:'更换头像',useAvatar:'设为助理头像',chooseAvatar:'选择图片',restoreAvatar:'恢复默认头像',
+        dropAvatar:'拖放或粘贴图片，也可以从本机选择。支持 PNG、JPEG、WebP 和 GIF 首帧，最大 12 MiB。',
+        badAvatar:'无法读取图片，请检查格式和大小后重试。',avatarAuto:'允许助理自主更换头像',
+        sideIcon:'侧栏图标',followAvatar:'跟随头像',cropIcon:'单独裁剪',whaleIcon:'默认鲸鱼',
+        cropHint:'拖动图片调整位置，也可用方向键微调。',zoomAvatar:'头像缩放',zoomIcon:'侧栏缩放',
+        avatarTop:'对话顶部',iconWide:'展开',iconRail:'收起',avatarImage:'头像图片',
         ambiguousFile:'有多个同名文件，请从任务的交付物中选择。', openFile:'用默认应用打开',
         foldSidebar:'左侧会话栏', onEntry:'进入助理时收起', neverFold:'不自动收起',
         archive:'已结束任务', original:'原始指令', clearMain:'清空主对话', clearTitle:'清空主对话？', dismiss:'取消',
@@ -57,6 +63,12 @@ window.__ModuleLoader__.load({
         period:"。"
       },
       en: {
+        avatar:'Change avatar',useAvatar:'Set as assistant avatar',chooseAvatar:'Choose image',restoreAvatar:'Restore default avatar',
+        dropAvatar:'Drop, paste or choose a PNG, JPEG, WebP or GIF (first frame). Up to 12 MiB.',
+        badAvatar:'Cannot load this image. Check the format and size.',avatarAuto:'Allow the assistant to change its own avatar',
+        sideIcon:'Sidebar icon',followAvatar:'Match avatar',cropIcon:'Crop separately',whaleIcon:'Default whale',
+        cropHint:'Drag the image or use arrow keys to reposition.',zoomAvatar:'Avatar zoom',zoomIcon:'Sidebar zoom',
+        avatarTop:'Chat',iconWide:'Expanded',iconRail:'Collapsed',avatarImage:'Avatar image',
         ambiguousFile:'Several files share this name. Choose one from the task files.', openFile:'Open in default app',
         foldSidebar:'Left sidebar', onEntry:'Collapse on entry', neverFold:'Never collapse automatically',
         archive:'Ended tasks', original:'Original request', clearMain:'Clear main chat', clearTitle:'Clear main chat?', dismiss:'Cancel',
@@ -278,6 +290,28 @@ window.__ModuleLoader__.load({
     .dd-top>.dd-controls{display:flex;justify-content:flex-end;align-items:center;gap:4px;grid-column:3}
     .dd-contact{display:flex;grid-column:2;flex-direction:column;gap:3px;align-items:center;max-width:min(55vw,320px)}
     .dd-contact .dd-hello{position:relative;background:none;padding:0}
+    .dd-portrait{position:relative;display:flex}
+    .dd-portrait .dd-camera{position:absolute;bottom:-3px;right:-9px;width:24px;height:24px;border-radius:50%;padding:0;background:var(--paper);border:1px solid var(--line);color:var(--ink)}
+    .dd-portrait .dd-camera:hover{background:var(--paper);color:var(--accent)}
+    @media(hover:hover){.dd-portrait:not(:hover,:focus-within) .dd-camera{opacity:0;pointer-events:none}}
+    .dd-ui .dd-permission{display:flex;align-items:center;gap:8px;cursor:pointer}
+    .dd-permission input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+    .dd-ui .dd-crop{display:grid;justify-items:center;gap:8px;min-width:0}
+    .dd-edit-avatar{outline:none}
+    .dd-ui .dd-avatar-actions{position:sticky;bottom:-32px;background:var(--paper);padding:10px 0;border-block:1px solid var(--line)}
+    .dd-ui .dd-crop input{padding:0;accent-color:var(--accent)}
+    .dd-ui .dd-crop label{width:100%}
+    .dd-ui .dd-shot{position:relative;display:block;overflow:hidden;flex:none;border-radius:50%;corner-shape:round;background:var(--wash);box-shadow:inset 0 0 0 1px var(--line)}
+    .dd-ui .dd-shot img{position:absolute;max-width:none;max-height:none;pointer-events:none;user-select:none}
+    .dd-ui .dd-crop .dd-shot{cursor:grab;touch-action:none}
+    .dd-ui .dd-crop .dd-shot:active{cursor:grabbing}
+    .dd-ui .dd-crop .dd-shot:focus-visible{outline:2px solid var(--accent)}
+    .dd-samples{display:flex;justify-content:space-evenly;gap:6px;align-items:end;text-align:center}
+    .dd-samples>div{display:grid;justify-items:center;gap:6px}
+    .dd-ui .dd-drop{border:1px dashed var(--line);border-radius:14px;padding:14px;display:grid;justify-items:center;gap:8px;text-align:center}
+    .dd-image-action{display:block;cursor:pointer;color:inherit;background:transparent;border:none;padding:0;text-align:start;font:inherit}
+    .dd-image-action img{display:block}
+    .dd-image-action span{font-size:12px;display:inline-flex;align-items:center;gap:5px}
     .dd-contact .dd-count{position:absolute;right:-3px;top:0}
     .dd-contact .dd-name{position:relative;max-width:100%;padding:3px 23px;font-size:15px;line-height:20px;background:none;border-radius:20px;border:1px solid var(--line);font-weight:600}
     .dd-name span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -353,7 +387,32 @@ window.__ModuleLoader__.load({
         portrait = icon
         return icon
       }
-      function Avatar({size=34}) {
+      const webp=value=>'data:image/webp;base64,'+value
+      let imageCache
+      function Avatar({size=34,sidebar=false}) {
+        const {avatar}=useIdentity()
+        const id=sidebar&&avatar?.mode==='whale'?null:avatar?.id
+        const [images,setImages]=useState(null)
+        useEffect(()=>{
+          if(!id){setImages(null);return}
+          let live=true,timer
+          function load(){
+            if(imageCache?.id!==id)imageCache={id,promise:call({action:'avatar',op:'read',id})}
+            imageCache.promise.then(result=>{if(live)setImages({...result,id})},()=>{
+              if(imageCache?.id===id)imageCache=null
+              if(live)timer=setTimeout(load,5000)
+            })
+          }
+          load()
+          return ()=>{live=false;clearTimeout(timer)}
+        },[id])
+        if(!id||images?.id!==id)return h(Whale,{size})
+        return h('img',{className:'dd-avatar',alt:'',src:webp(sidebar?images.icon:images.portrait),
+          style:{display:'block',flex:'none',width:size,height:'auto',aspectRatio:'1',borderRadius:'50%',cornerShape:'round',
+            background:'color-mix(in srgb,var(--dsw-alias-label-primary) 9%,var(--dsw-alias-bg-base))',
+            boxShadow:'0 0 0 1px color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent)'}})
+      }
+      function Whale({size=34}) {
         const [src,show] = useState(portrait)
         useEffect(()=>{
           if (src) return
@@ -409,6 +468,7 @@ window.__ModuleLoader__.load({
       }
       const conversation = NS + '.thread'
       const glyphs = {
+        camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
         search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6', pin:'M6 3h12l-2 2v5l3 4v1H5v-1l3-4V5zM12 15v6',
         list:'M9 6h12M9 12h12M9 18h12M2 6l1 1 2-2M2 12l1 1 2-2M2 18l1 1 2-2',
         ask:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3v-3q-1 0-1-2V6q0-2 2-2ZM8 9h8m-8 4h5',
@@ -478,12 +538,112 @@ window.__ModuleLoader__.load({
             !flat&&note&&h('span',{className:'dd-note'},note)),
           glyph('next',14))
       }
+      const defaultCrop={x:.5,y:.5,zoom:1}
+      function Shot({source,crop,size,change}) {
+        const drag=useRef(null)
+        const {width,height,image}=source
+        const side=Math.min(width,height)/crop.zoom
+        const bound=(n,total)=>Math.min(1-side/total/2,Math.max(side/total/2,n))
+        const x=bound(crop.x,width),y=bound(crop.y,height)
+        function move(dx,dy,origin){
+          const nextX=bound(origin.x-dx*side/width,width),nextY=bound(origin.y-dy*side/height,height)
+          change({...crop,x:nextX,y:nextY})
+        }
+        const events=change?{
+          tabIndex:0,role:'group','aria-label':t('avatarImage'),
+          onPointerDown:e=>{
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current={x,y,left:e.clientX,top:e.clientY,size:e.currentTarget.getBoundingClientRect().width}
+          },
+          onLostPointerCapture:()=>{drag.current=null},
+          onPointerMove:e=>{
+            const d=drag.current
+            if(d)move((e.clientX-d.left)/d.size,(e.clientY-d.top)/d.size,d)
+          },
+          onKeyDown:e=>{
+            const step={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
+            if(step){e.preventDefault();move(step[0]/40,step[1]/40,{x,y})}
+          }
+        }:{}
+        return h('span',{className:'dd-shot',style:{width:size,maxWidth:'100%',aspectRatio:'1'},...events},
+          h('img',{src:webp(image),alt:'',draggable:false,style:{
+            width:100*width/side+'%',height:100*height/side+'%',left:50-100*x*width/side+'%',top:50-100*y*height/side+'%'}}))
+      }
+      function Crop({source,crop,change,small=false}){
+        return h('div',{className:'dd-crop'},
+          h(Shot,{source,crop,change,size:small?112:166}),
+          h('label',null,t(small?'zoomIcon':'zoomAvatar')+' · '+crop.zoom.toFixed(1)+'×',
+            h('input',{type:'range',min:1,max:6,step:.1,value:crop.zoom,
+              onChange:e=>change({...crop,zoom:e.target.valueAsNumber})})))
+      }
+      function AvatarEditor({initial,input,run,busy,done}){
+        const [base]=useState(initial||{})
+        const [source,setSource]=useState(null),[fresh,replace]=useState(false)
+        const [crop,reframe]=useState(base.crop||defaultCrop),[small,resize]=useState(base.small)
+        const [mode,choose]=useState(base.mode||'follow')
+        const [error,fail]=useState(''),[pending,wait]=useState(false)
+        const token=useRef(0),picker=useRef(null),editor=useRef(null)
+        async function load(file,ref){
+          const n=++token.current
+          wait(true);fail('')
+          try{
+            let args=ref
+            if(file){
+              if(file.size>12*1024*1024)throw Error()
+              const upload=await new Promise((resolve,reject)=>{
+                const reader=new FileReader()
+                reader.onload=()=>resolve(reader.result.split(',')[1])
+                reader.onerror=reject
+                reader.readAsDataURL(file)
+              })
+              args={upload}
+            }
+            const next=args?.prepared||await call({action:'avatar',...(args?{op:'import',...args}:{op:'read',id:base.id,edit:true})})
+            if(n!==token.current)return
+            setSource(next);replace(!!args)
+            if(args){reframe(defaultCrop);resize(undefined)}
+          }catch{if(n===token.current)fail(t('badAvatar'))}
+          finally{if(n===token.current)wait(false)}
+        }
+        useEffect(()=>{
+          if(input||base.id)load(null,input)
+          editor.current.focus({preventScroll:true})
+          return ()=>{++token.current}
+        },[])
+        const save=()=>run({action:'avatar',op:fresh?'set':'adjust',id:base.id,mode,
+          crop,small:mode==='crop'?small||crop:undefined,upload:fresh?source.image:undefined},done)
+        const icon=size=>mode==='whale'?h(Whale,{size}):h(Shot,{source,crop:mode==='crop'&&small||crop,size})
+        const sample=(name,content)=>h('div',null,content,sub(t(name)))
+        const accept=e=>{
+          const file=(e.clipboardData||e.dataTransfer)?.files?.[0]
+          if(file){e.preventDefault();e.stopPropagation();load(file)}
+        }
+        return h('section',{className:'dd-edit-avatar',tabIndex:-1,ref:editor,onPaste:accept,
+          onDragOver:e=>e.preventDefault(),onDrop:accept},
+          h('div',{className:'dd-drop'},
+            h('input',{type:'file',hidden:true,accept:'image/png,image/jpeg,image/webp,image/gif',ref:picker,
+              onChange:e=>{const file=e.target.files[0];e.target.value='';if(file)load(file)}}),
+            btn('chooseAvatar',()=>picker.current.click(),!source,busy),sub(t('dropAvatar'))),
+          pending&&h('div',{role:'status'},t('loading')),error&&h('div',{role:'alert'},error),
+          source&&h('article',null,
+            h(Crop,{source,crop,change:reframe}),sub(t('cropHint')),
+            h('label',null,t('sideIcon'),select('sideIcon',[
+              ['follow',t('followAvatar')],['crop',t('cropIcon')],['whale',t('whaleIcon')]],mode,choose)),
+            mode==='crop'&&h(Crop,{source,crop:small||crop,change:resize,small:true}),
+            h('div',{className:'dd-samples'},sample('avatarTop',h(Shot,{source,crop,size:54})),
+              sample('iconWide',icon(18)),sample('iconRail',icon(20)))),
+          h('div',{className:'dd-row dd-avatar-actions'},source&&btn('save',save,true,busy||pending),btn('dismiss',done,false,busy),
+            base.id&&btn('restoreAvatar',()=>run({action:'avatar',op:'reset',id:base.id},done),false,busy||pending)))
+      }
       function AvatarName({data,jump,run,busy}) {
+        const {changeAvatar}=R.useContext(Surface)
         const [editing,change]=useState(false)
         const [draft,type]=useState('')
         return h('div',{className:'dd-contact'},
-          h('button',{className:'dd-hello',type:'button',onClick:()=>jump('board'),title:t('mySpaces'),'aria-label':t('mySpaces')},
-            h(Avatar,{size:54}),count(data.tasks.filter(x=>x.unread).length)),
+          h('div',{className:'dd-portrait'},
+            h('button',{className:'dd-hello',type:'button',onClick:()=>jump('board'),title:t('mySpaces'),'aria-label':t('mySpaces')},
+              h(Avatar,{size:54}),count(data.tasks.filter(x=>x.unread).length)),
+            h('button',{className:'dd-camera',type:'button',onClick:()=>changeAvatar(),title:t('avatar'),'aria-label':t('avatar')},glyph('camera',15))),
           editing?h('form',{className:'dd-rename',onSubmit:e=>{
             e.preventDefault()
             if(draft.trim())run({action:'profile',name:draft.trim()},()=>change(false))
@@ -553,6 +713,7 @@ window.__ModuleLoader__.load({
         return rows
       }
       function Preview({id,file}){
+        const {changeAvatar}=R.useContext(Surface)
         const [url,set]=useState(file.value?.previewUrl)
         useEffect(()=>{
           if(!file.attachment||file.type!=='image')return
@@ -561,8 +722,10 @@ window.__ModuleLoader__.load({
             .then(value=>{if(live)set(value)}).catch(()=>{})
           return ()=>{live=false}
         },[id,file.attachment])
-        return url?h('img',{src:url,alt:t('picture'),loading:'lazy'}):
-          h('span',{className:'dd-inline-file'},glyph('file',15),file.attachment?.name||file.value?.name||t('picture'))
+        if(!url)return h('span',{className:'dd-inline-file'},glyph('file',15),file.attachment?.name||file.value?.name||t('picture'))
+        const image=h('img',{src:url,alt:t('picture'),loading:'lazy'})
+        return file.attachment?.attachmentId?h('button',{type:'button',className:'dd-image-action',
+          onClick:()=>changeAvatar({attachment:file.attachment.attachmentId})},image,h('span',null,glyph('camera',14),t('useAvatar'))):image
       }
       // A file belongs to its worker's workspace, even in a main-chat bubble.
       function FileMarkdown({text,tasks,id}){
@@ -599,7 +762,9 @@ window.__ModuleLoader__.load({
           glyph('file'),path.split(/[\\/]/).pop()||path)
       }
       function FilePreview({file,copy,fail}){
+        const {data,changeAvatar}=R.useContext(Surface)
         const {path,id}=file
+        const image=/\.(png|jpe?g|webp|gif)$/i.test(path)&&data.tasks.some(x=>x.id===id&&x.files.includes(path))
         const [page,setPage]=useState(null),[offsets,setOffsets]=useState(file.line>1?[1,file.line]:[1]),[desktop,setDesktop]=useState(false)
         const offset=offsets.at(-1)
         useEffect(()=>{
@@ -608,12 +773,17 @@ window.__ModuleLoader__.load({
           setPage(null)
           ;(async()=>{
             try{
+              if(image){
+                const prepared=await call({action:'avatar',op:'import',task:id,file:path})
+                if(live)setPage({prepared})
+                return
+              }
               const result=await ctx.get('remote.workspaceFiles').read(id,path,{offset,limit:120},ctrl.signal)
               if(live)setPage(result.ok?result.value:false)
             }catch{if(live)setPage(false)}
           })()
           return ()=>{live=false;ctrl.abort()}
-        },[id,path,offset])
+        },[id,path,offset,image])
         useEffect(()=>{
           let live=true
           ;(async()=>{
@@ -637,7 +807,10 @@ window.__ModuleLoader__.load({
         }
         return h('article',null,h('h2',null,path.split(/[\\/]/).pop()),sub(page?.absolutePath||path),
           row(copy(page?.absolutePath||path),desktop&&btn('openFile',()=>desktopAction(false)),desktop&&btn('revealFile',()=>desktopAction(true))),
-          page?h('pre',{className:'dd-code'},page.text):sub(t(page===null?'loading':'noPreview')),
+          page?.prepared?h(R.Fragment,null,
+            h('img',{src:webp(page.prepared.image),alt:t('picture'),style:{maxWidth:'100%',maxHeight:320,justifySelf:'center'}}),
+            btn('useAvatar',()=>changeAvatar({prepared:page.prepared,file:path}))):
+            page?h('pre',{className:'dd-code'},page.text):sub(t(page===null?'loading':'noPreview')),
           row(offsets.length>1&&btn('prevPage',()=>setOffsets(offsets.slice(0,-1))),
             page&&!page.eof&&page.lines>0&&btn('nextPage',()=>setOffsets([...offsets,offset+page.lines]))))
       }
@@ -1074,6 +1247,8 @@ window.__ModuleLoader__.load({
         return groups
       }
       function Page({SessionProvider,renderSlot}) {
+        const [avatarInput,setAvatarInput]=useState(null),[savingAuto,setSavingAuto]=useState(null)
+        const changeAvatar=ref=>{setAvatarInput(ref||null);jump('avatar')}
         const [data,set]=useState(null),[tab,show]=useState('board'),[filter,choose]=useState('')
         const [visible,setVisible]=useState(true),[motion,setMotion]=useState(false),[compact,narrow]=useState(false),[worker,inspect]=useState(()=>routeTo),[selected,selectTask]=useState('')
         const reading=useRef(new Set())
@@ -1127,7 +1302,7 @@ window.__ModuleLoader__.load({
             const next=await call({action:'list',revision:revision.current})
             if (seq.current===n && !next.unchanged) {
               revision.current=next.revision;set(next)
-              updateIdentity({name:next.name,main:next.main,tasks:next.tasks.map(x=>x.id),unread:next.tasks.filter(x=>x.unread).length,paused:next.paused})
+              updateIdentity({name:next.name,avatar:next.avatar,main:next.main,tasks:next.tasks.map(x=>x.id),unread:next.tasks.filter(x=>x.unread).length,paused:next.paused})
             }
           }catch(e){if(seq.current===n)fail(e.message)}
           finally{if(seq.current===n)refreshing.current=false}
@@ -1409,7 +1584,16 @@ window.__ModuleLoader__.load({
               if(reply.blocked)return fail(t('clearBusy'))
               jump('board');goMain()
             })}))
+          if(tab==='avatar')return h(AvatarEditor,{key:avatarInput?.attachment||avatarInput?.file||'profile',
+            initial:data.avatar,input:avatarInput,run,busy,done:back})
           if(tab==='profile')return h('section',null,
+            h('article',null,row(h(Avatar,{size:42}),btn('avatar',()=>changeAvatar())),
+              h('label',{className:'dd-permission'},h('input',{type:'checkbox',checked:savingAuto??(data.avatar?.auto!==false),
+                disabled:busy,onChange:e=>{
+                  const auto=e.target.checked
+                  setSavingAuto(auto)
+                  run({action:'avatar',op:'permission',auto}).finally(()=>setSavingAuto(null))
+                }}),t('avatarAuto'))),
             form('profile','save',[field('name','name',data.name),field('style','style',data.style,'area',false)]),
             h('article',null,h('label',null,t('foldSidebar'),select('foldSidebar',[
               ['on-entry',t('onEntry')],['never',t('neverFold')]],sidebarMode,setSidebarMode))))
@@ -1457,7 +1641,7 @@ window.__ModuleLoader__.load({
               tab!=='menu'&&iconBtn('more','menu',()=>jump('menu')),iconBtn(compact?'close':'panel','hide',()=>reveal(false),hideRef)),
             compact&&visible&&feedback,
             h('div',{className:'dd-scroll',ref:scroll,key:tab+selected+filter},content())))
-        return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview,read:markRead}},frame(
+        return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview,changeAvatar,read:markRead}},frame(
           h('div',{className:'dd-center'},
             h('div',{className:'dd-ui'},
               active?h('header',{className:'dd-bar'},btn('main',goMain),
@@ -1476,6 +1660,7 @@ window.__ModuleLoader__.load({
       let identity={name:'deepdeep',tasks:[],unread:0}
       function updateIdentity(value) {
         if(JSON.stringify(identity)===JSON.stringify(value))return
+        if(value.avatar?.id!==identity.avatar?.id)imageCache=null
         identity=value
         for(const listener of identityListeners)listener()
       }
@@ -1528,8 +1713,9 @@ window.__ModuleLoader__.load({
           async function sync(){
             try{
               if(!document.hidden){
+                const before=identity
                 const next=await call({action:'identity'})
-                if(live)updateIdentity(next)
+                if(live&&identity===before)updateIdentity(next)
               }
             }catch{}finally{if(live)timer=setTimeout(sync,active?8000:4500)}
           }
@@ -1543,7 +1729,7 @@ window.__ModuleLoader__.load({
         const label=profile.name+' · '+t('title')
         const entry=h('button',{type:'button',className:'dd-launch',title:label,'aria-label':label,
           'data-wide':!!wide,'data-motion':wideEnter?'true':'false','aria-current':active?'page':undefined,onClick:()=>ctx.get('layout').selectPanel(NS)},
-          h('span',{className:'dd-glyph'},h(Avatar,{size:wide?18:20})),
+          h('span',{className:'dd-glyph'},h(Avatar,{size:wide?18:20,sidebar:true})),
           wide&&h('span',{className:'dd-label'},profile.name),
           wide&&profile.unread>0&&h('span',{className:'dd-badge'},profile.unread))
         return h('div',{className:'dd-launcher',ref:anchor},children,

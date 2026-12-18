@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { defaultAvatar } from './avatar.js'
 
 export function initialState() {
   return { name: 'deepdeep', style: '', main: null, legacyThrough: 0, paused: false,
@@ -29,7 +30,7 @@ const summaryOf = events => {
 }
 
 export function createAssistant(io, saved = initialState()) {
-  let state = { ...saved, models: saved.models || { assistant: null, task: null } }
+  let state = { avatar:defaultAvatar, ...saved, models: saved.models || { assistant: null, task: null } }
   delete state.manualReview
   let revision = randomUUID()
   let chain = Promise.resolve()
@@ -60,6 +61,7 @@ export function createAssistant(io, saved = initialState()) {
     const spaces = state.spaces.filter(s => !worker || worker.space === s.id)
     const memory = state.memories.filter(m => !m.suggested && (!m.space || m.space === worker?.space))
     const data = { name: state.name, style: state.style, paused: state.paused,
+      ...(worker ? {} : {avatar:state.avatar}),
       spaces: spaces.slice(-12).map(({id,title,goal,workspace,brief}) => ({id,title,goal,workspace,brief:brief.slice(0,600)})),
       memory: memory.slice(-16).map(m => m.text.slice(0, 340)),
       recent: worker ? [] : state.tasks.filter(t => t.status === 'accepted').sort((a,b)=>b.updated-a.updated)
@@ -251,8 +253,9 @@ export function createAssistant(io, saved = initialState()) {
       await commit(s => { s.models = { ...modelsOf(s), [a.role]: selection } })
       return io.models({ policy: modelsOf(state), main: state.main })
     }
+    if (a.action==='avatar') return io.avatar(a,state,role==='owner',commit)
     if (role === 'owner' && a.action === 'identity') return {
-      name:state.name, main:state.main, tasks:state.tasks.map(x=>x.id),
+      name:state.name, avatar:state.avatar, main:state.main, tasks:state.tasks.map(x=>x.id),
       unread:state.tasks.filter(x=>x.unread).length, paused:state.paused
     }
     if (role === 'owner' && a.action === 'identify') return { name: scope(a.id) ? state.name : '' }
@@ -262,7 +265,7 @@ export function createAssistant(io, saved = initialState()) {
       return { id }
     }
     if (a.action === 'list') {
-      const { outbox, ...view } = state
+      const { outbox, avatarRequest, ...view } = state
       const plans = await io.plans(view.plans)
       const workspaces = io.workspaces()
       const attention = {}

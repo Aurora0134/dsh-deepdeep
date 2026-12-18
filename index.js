@@ -4,9 +4,10 @@ import { createAssistant, initialState } from './host/assistant.js'
 import { installReplies } from './host/replies.js'
 import { searchMessages } from './host/search-messages.js'
 import { coordinator } from './host/coordinator.js'
+import { avatarService, avatarTool } from './host/avatar.js'
 
 export const name = 'dsh-deepdeep'
-export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt', 'agentPresets', 'agentDefaultModel', 'modelController']
+export const inject = ['agents', 'storageDomain', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'schedule', 'systemPrompt', 'agentPresets', 'agentDefaultModel', 'modelController', 'workspaceFiles', 'attachments']
 
 // Resolve only packages shipped by the active Harness installation.
 function runtime(specifier) {
@@ -97,13 +98,18 @@ function tool(app, id, worker) {
 
 export async function apply(ctx) {
   const { z } = runtime('zod')
-  const { defineDomain } = runtime('@deepseek-ai/dsh-storage-domain')
+  const { defineDomain, domainTable } = runtime('@deepseek-ai/dsh-storage-domain')
   const { Service } = runtime('@deepseek-ai/cordis')
   const { principalOf } = runtime('@deepseek-ai/dsh-typert-protocol')
   const modelSelectionSchema = z.object({
     provider: z.string().min(1), model: z.string().min(1), reasoningEffort: z.string().min(1).optional()
   })
+  const crop = z.object({x:z.number(),y:z.number(),zoom:z.number()})
   const schema = z.object({
+    avatar:z.object({auto:z.boolean(),mode:z.enum(['follow','crop','whale']),locked:z.boolean().optional(),
+      id:z.string().optional(),width:z.number().optional(),height:z.number().optional(),
+      crop:crop.optional(),small:crop.optional()}).optional(),
+    avatarRequest:z.string().optional(),
     name: z.string(), style: z.string(), main: z.string().nullable(), paused: z.boolean(),
     legacyThrough: z.number().int().nonnegative().optional(),
     models: z.object({ assistant: modelSelectionSchema.nullable(), task: modelSelectionSchema.nullable() }).optional(),
@@ -111,10 +117,16 @@ export async function apply(ctx) {
     plans: z.array(z.json()), outbox: z.array(z.json())
   })
   const domain = await ctx.storageDomain.open(defineDomain({
-    name: 'deepdeep', version: 1, global: { schema, initial: initialState() }, tables: {}
+    name: 'deepdeep', version: 1, global: { schema, initial: initialState() },
+    tables:{avatars:domainTable(z.object({portrait:z.string(),icon:z.string(),
+      source:z.object({image:z.string(),width:z.number(),height:z.number()})}))}
   }))
   // The storage facility leaves domain lifetime to its caller.
   ctx.effect(() => () => domain.close())
+  // A crash between writing the new image and switching the profile can leave an unused record.
+  const avatars = domain.table('avatars')
+  const selectedAvatar = domain.global.get().avatar?.id
+  for (const id of avatars.keys()) if (id !== selectedAvatar) await avatars.delete(id)
   const api = ctx.sessionController
   const bound = new Map()
   const warn = error => ctx.logger.warn('deepdeep: ' + error.message)
@@ -197,7 +209,8 @@ export async function apply(ctx) {
     if (!agent || !role || bound.has(agent)) return
     const unregister = agent.ctx.tools.register(tool(app, id, role === 'worker'))
     // Keep assistant schedules visible in one place, including the pause control.
-    const lookups = role === 'main' ? lookupTools(app, id, ctx.sessionQuery) : []
+    const lookups = role === 'main' ? [...lookupTools(app, id, ctx.sessionQuery),
+      avatarTool(runtime('@deepseek-ai/dsh-tools').defineTool,app,id)] : []
     const removeLookups = lookups.map(def => agent.ctx.tools.register(def))
     let webSearch
     if (role === 'main') {
@@ -231,6 +244,7 @@ export async function apply(ctx) {
     })
   }
   const app = createAssistant({
+    avatar:avatarService(ctx,avatars,runtime),
     save: next => domain.global.set(next), bind, history, warn, rename,
     unbind(id) {
       const agent = ctx.agents.get(id)
