@@ -490,8 +490,8 @@ window.__ModuleLoader__.load({
           .replace(/(?:[A-Za-z]:[\\/]|\/)[^\s,，。；]+[\\/]([^\\/\s,，。；]+)/g,'$1')
           .replace(/[*~`#>|]+/g,'').replace(/\s+/g,' ').trim()
       }
-      function TaskLink({task,flat=false,seen=false}) {
-        const {data,detail,read} = R.useContext(Surface)
+      function TaskLink({task,flat=false,seen=false,chat=false}) {
+        const {data,detail,openTaskChat,read} = R.useContext(Surface)
         const state=statusOf(data,task)
         const ref=R.useRef(null)
         R.useEffect(()=>{
@@ -531,7 +531,7 @@ window.__ModuleLoader__.load({
         },[seen,task.id,read])
         const project=!flat&&data.spaces.find(s=>s.id===task.space)?.title
         const note=excerpt((task.status==='running'?task.progress:task.summary)||'')
-        return h('button',{ref,className:'dd-item',type:'button',onClick:()=>detail(task.id)},
+        return h('button',{ref,className:'dd-item',type:'button',onClick:()=>chat?openTaskChat(task.id):detail(task.id)},
           h('span',{className:'dd-dot','data-state':state,'data-new':!!task.unread}),
           grow(h('span',null,task.reviewOf?t('reviewOf')+' · ':'',task.title),
             sub([project,t(state)].filter(Boolean).join(' · ')),
@@ -1363,7 +1363,7 @@ window.__ModuleLoader__.load({
           return call({action:'read',id}).then(refresh).catch(e=>{fail(e.message);return refresh()}).finally(()=>reading.current.delete(id))
         }
         const preview=R.useCallback((path,id,line)=>{setFile({path,id,line});jump('preview')},[jump])
-        const open=id=>{inspect(id);if(compact)reveal(false)}
+        const openTaskChat=id=>{inspect(id);if(compact)reveal(false)}
         const goMain=()=>{inspect('');if(compact)reveal(false)}
         const run=async(input,after)=>{
           if(busy)return
@@ -1433,7 +1433,7 @@ window.__ModuleLoader__.load({
               h('h2',null,x.reviewOf?t('reviewOf')+' · ':'',x.title),
               latest&&h('div',{className:'dd-result'},h(FileMarkdown,{text:latest,tasks:[x],id:x.id})),
               h('div',{className:'dd-task-actions'},
-                x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>open(x.id),blocked),
+                x.status!=='cancelled'&&btn(blocked?'answer':'talk',()=>openTaskChat(x.id),blocked),
                 btn('followTask',()=>insert(reference(x))),
                 x.status==='running'&&btn('pause',()=>run({action:'pause',id:x.id})),
                 active&&remove('cancel','cancel',x.id)),
@@ -1472,7 +1472,7 @@ window.__ModuleLoader__.load({
           glyph(open?'down':'next',13),h('span',null,t(label)),n!=null&&sub(n))
         const stateIcon=x=>h('span',{className:'dd-state-icon','data-needs':x.needs,'data-live':['running','reviewing'].includes(x.state)},
           glyph(x.needs?'ask':ended(x.target)?'check':x.state==='paused'?'time':x.state==='review'?'list':'run',15))
-        const leaf=x=>h('button',{key:x.task.id,type:'button',className:'dd-leaf',onClick:()=>detail(x.target.id),title:x.task.title},
+        const leaf=x=>h('button',{key:x.task.id,type:'button',className:'dd-leaf',onClick:()=>openTaskChat(x.target.id),title:x.task.title},
           stateIcon(x),h('span',{className:'dd-crumb dd-grow'},x.task.title),
           x.unread&&h('span',{className:'dd-dot','data-new':true,title:t('unread')}),
           x.state!=='running'&&sub(t(x.state)))
@@ -1527,15 +1527,15 @@ window.__ModuleLoader__.load({
           const {target,task,state,needs}=x,body=taskText(target)
           const reply=state==='waiting'&&!paused
           return h('section',{key:task.id,className:'dd-task-row'},
-            h('button',{type:'button',className:'dd-task-body',onClick:()=>detail(target.id)},
+            h('button',{type:'button',className:'dd-task-body',onClick:()=>openTaskChat(target.id)},
               h('span',{className:'dd-state','data-needs':needs},stateIcon(x),
                 target!==task&&state!=='reviewing'?t('reviewOf')+' · ':'',t(state),
                 x.unread&&h('span',{className:'dd-dot','data-new':true,title:t('unread')}),recent(x.updated)),
               h('strong',null,task.title),body&&body!==progress&&h('span',{className:'dd-note'},excerpt(body))),
-            attention[target.id]?btn('answer',()=>open(target.id),true):
+            attention[target.id]?btn('answer',()=>openTaskChat(target.id),true):
               reply?h('details',{className:'dd-answer'},h('summary',null,glyph('reply',15),t('respond')),
                 form('continue','submit',[h('textarea',{name:'text',required:true,'aria-label':t('respond')})],a=>({...a,id:target.id}))):
-              needs&&btn('answer',()=>detail(target.id)))
+              needs&&btn('answer',()=>openTaskChat(target.id)))
         }
         function spaceDetail(group){
           if(!group)return empty()
@@ -1613,7 +1613,7 @@ window.__ModuleLoader__.load({
                 p.status==='paused'&&btn('start',()=>run({action:'startPlan',id:p.id}),false,paused),remove('delete','deletePlan',p.id)))))
           if(tab==='files'){
             const items=byTime.filter(x=>x.files.length)
-            return items.length?items.map(x=>h('article',{key:x.id},sub(spaceName(x.space)),taskLink(x),...x.files.map(fileRow(x)))):empty()
+            return items.length?items.map(x=>h('article',{key:x.id},sub(spaceName(x.space)),h(TaskLink,{task:x,key:x.id,chat:true}),...x.files.map(fileRow(x)))):empty()
           }
         }
         const active=tasks.find(x=>x.id===worker && x.status!=='cancelled')
@@ -1640,10 +1640,10 @@ window.__ModuleLoader__.load({
               tab!=='menu'&&iconBtn('more','menu',()=>jump('menu')),iconBtn(compact?'close':'panel','hide',()=>reveal(false),hideRef)),
             compact&&visible&&feedback,
             h('div',{className:'dd-scroll',ref:scroll,key:tab+selected+filter},content())))
-        return h(Surface.Provider,{value:{data,detail,jump,edit,fail,tell,preview,changeAvatar,read:markRead}},frame(
+        return h(Surface.Provider,{value:{data,detail,openTaskChat,jump,edit,fail,tell,preview,changeAvatar,read:markRead}},frame(
           h('div',{className:'dd-center'},
             h('div',{className:'dd-ui'},
-              active?h('header',{className:'dd-bar'},btn('main',goMain),
+              active?h('header',{className:'dd-bar'},iconBtn('back','main',goMain),
                 grow(h('span',{className:'dd-crumb'},active.title)),btn('task',()=>detail(worker))):
                 h('header',{className:'dd-top'},h(AvatarName,{data,jump,run,busy}),
                   h('div',{className:'dd-controls'},
